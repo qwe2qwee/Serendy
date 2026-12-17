@@ -2,17 +2,14 @@ import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import splashLogo from '@/assets/images/splash-icon.png';
 import type { DiscoverPreviewViewModel } from '@/features/discover/viewmodel/useDiscoverPreviewViewModel';
-import { brand, opacity, radius, space, touch, type, useTheme, type ThemeMode } from '@/theme';
+import { brand, opacity, radius, space, touch, type, useTheme } from '@/theme';
 
-const THEME_MODES: { mode: ThemeMode; label: string }[] = [
-  { mode: 'system', label: 'System' },
-  { mode: 'dark', label: 'Dark' },
-  { mode: 'light', label: 'Light' },
-];
-
-const LOGO_MARK = require('../../../../assets/images/splash-icon.png');
-
+/**
+ * Pure presentational View for the Serendy MVVM foundation screen.
+ * Renders strictly from ViewModel state/commands and design tokens.
+ */
 export function DiscoverFoundationView({
   uiState,
   themeMode,
@@ -22,9 +19,18 @@ export function DiscoverFoundationView({
   const theme = useTheme();
 
   if (uiState.status !== 'ready') {
+    const fallbackText =
+      uiState.status === 'empty'
+        ? uiState.message
+        : uiState.status === 'unavailable'
+          ? uiState.reason
+          : uiState.status === 'error'
+            ? uiState.code
+            : 'Loading...';
+
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.bg }]}>
-        <Text style={[styles.subtitle, { color: theme.textMuted }]}>Preparing Serendy...</Text>
+        <Text style={[styles.subtitle, { color: theme.textMuted }]}>{fallbackText}</Text>
       </SafeAreaView>
     );
   }
@@ -34,7 +40,7 @@ export function DiscoverFoundationView({
       <View style={[styles.card, { backgroundColor: theme.surface1 }]}>
         <View style={[styles.logoFrame, { backgroundColor: brand.black }]}>
           <Image
-            source={LOGO_MARK}
+            source={splashLogo}
             style={styles.logoImage}
             contentFit="contain"
             accessibilityLabel="Serendy logo"
@@ -49,7 +55,7 @@ export function DiscoverFoundationView({
         </Text>
 
         <View style={styles.chipRow}>
-          {THEME_MODES.map(({ mode, label }) => {
+          {uiState.themeOptions.map(({ mode, label }) => {
             const active = themeMode === mode;
             return (
               <Pressable

@@ -35,7 +35,7 @@ Follow strict **MVVM** separation with **Expo Router** (`src/app/`):
   - `view/` — Pure presentational screens/components (`*View.tsx`) receiving ViewModel state + actions via props and consuming `@/theme` tokens only.
 - **`src/components/`:** Shared atomic presentational components (`useTheme()` only).
 - **`src/theme/`:** `tokens.ts` (palette, spacing, radii, typography, `toNavigationTheme`) + `ThemeProvider.tsx` (`AppThemeProvider`, `useTheme`, `useThemeController`) synced with React Navigation & `expo-system-ui`.
-- **`src/lib/`:** Supabase client, `app_config`, analytics batching, and localization (`Intl.NumberFormat`).
+- **`src/lib/`:** Supabase client, `app_config`, `keyboard.tsx` (`AppKeyboardProvider` & `react-native-keyboard-controller` wrappers), analytics batching, and localization (`Intl.NumberFormat`).
 - **`src/types/`:** Shared TypeScript contracts aligned with backend `*_v1` payloads.
 - **Reference Docs (`Docs/`):** Source of truth before building features (do not duplicate their contents here):
   - Product scope & UX: `Docs/Serendy_MVP_Product_Blueprint_AR_v1.3.md`
@@ -55,6 +55,8 @@ Follow strict **MVVM** separation with **Expo Router** (`src/app/`):
 - **Theme tokens only:** Import `useTheme()` / `useThemeController()` from `@/theme`. Never call raw `useColorScheme()` in UI components or hardcode raw HEX values outside `src/theme/tokens.ts`.
 - **Dark-first + Lime discipline:** Default dark (`#000000`). Use Lime (`#C8FF3D`) for **one** primary CTA/active signal per screen. NEVER use Lime as text, icon, or border on White (`#FFFFFF`) or Light Slate (`#E2E8F0`); in light mode, active fills invert to Black (`#000000`) with Lime (`#C8FF3D`) content.
 - **App Icons & Splash:** Expo requires square `.png` assets (`1024x1024` for `icon.png`); keep splash dark (`#000000`) so the `#C8FF3D` emblem never sits on white.
+- **Keyboard handling:** Keep `android.softwareKeyboardLayoutMode: "resize"` in `app.json` (Android edge-to-edge). Wrap root in `AppKeyboardProvider` and use `@/lib/keyboard` (`KeyboardAwareScrollView`, `KeyboardAvoidingView`, `KeyboardChatScrollView`, `KeyboardToolbar`, `useKeyboardHandler`); set `tabBarHideOnKeyboard: true` on tab navigators.
+- **View purity & assets:** Views import static assets via `@/assets/*` and render only from ViewModel props/state; handle route errors via `ErrorBoundary` and `+not-found.tsx`.
 - **Feed performance:** Use `expo-image` with reserved dimensions (`width`/`height`), prefetch upcoming cards, Reanimated for 60fps gestures, and keyset/cursor pagination.
 - **Accessibility & RTL-ready:** Never use color alone to convey state (pair with icon/label). Every swipe gesture must have a visible button alternative (`>= 48x48` dp / `44x44` pt touch target, `>= 8` gap). Use logical layout properties (`marginStart`, `paddingEnd`, `start`, `end`) instead of `left`/`right`.
 
