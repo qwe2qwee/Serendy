@@ -66,8 +66,14 @@ export const radius = { input: 12, button: 16, card: 24, pill: 999 } as const;
 export const touch = { min: 48, gap: 8 } as const;
 export const opacity = { disabled: 0.5, pressedScale: 0.97 } as const;
 export const scrim = {
-  stops: ['transparent', 'rgba(0,0,0,0.75)'] as const,
+  stops: ['transparent', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0.75)'] as const,
+  locations: [0, 0.5, 1] as const,
   coverageRatio: 0.45,
+} as const;
+
+/** Controls that sit on product photography. Same in both schemes. */
+export const imageChrome = {
+  saveFill: 'rgba(0,0,0,0.4)',
 } as const;
 
 export const type = {

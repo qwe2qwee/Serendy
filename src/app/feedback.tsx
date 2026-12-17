@@ -1,4 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
+import Head from 'expo-router/head';
 
 import { FeedbackSheetView } from '@/features/feedback/view/FeedbackSheetView';
 import { useFeedbackViewModel } from '@/features/feedback/viewmodel/useFeedbackViewModel';
@@ -7,5 +8,12 @@ import { useFeedbackViewModel } from '@/features/feedback/viewmodel/useFeedbackV
 export default function FeedbackRoute() {
   const { screen } = useLocalSearchParams<{ screen?: string }>();
   const viewModel = useFeedbackViewModel(screen);
-  return <FeedbackSheetView {...viewModel} />;
+  return (
+    <>
+      <Head>
+        <title>Beta Feedback · Serendy</title>
+      </Head>
+      <FeedbackSheetView {...viewModel} />
+    </>
+  );
 }

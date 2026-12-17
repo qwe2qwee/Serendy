@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -15,43 +16,72 @@ import splashLogo from '@/assets/images/splash-icon.png';
 import { AvailabilityBadge } from '@/components/AvailabilityBadge';
 import { ProductVisual } from '@/components/ProductVisual';
 import type { DiscoverViewModel } from '@/features/discover/viewmodel/useDiscoverViewModel';
-import { brand, opacity, radius, space, touch, type, useTheme } from '@/theme';
+import { useIsWideWeb } from '@/lib/layout';
+import { brand, imageChrome, opacity, radius, scrim, space, touch, type, useTheme } from '@/theme';
 
 const SWIPE_UP_THRESHOLD = -90;
+const SWIPE_DOWN_THRESHOLD = 90;
+const CARD_MAX_WIDTH = 440;
 
 /**
  * Pure presentational Discover Feed View (MB 5.1, DI 3.7, 6.1, 7.2, 11.1).
- * Supports vertical swipe-up alongside accessible buttons and top-bar Search + Voice + Settings.
+ * Vertical swipe-up/down stays available beside Next/Previous. Save sits on the photo.
  */
 export function DiscoverView({
   uiState,
+  canGoPrevious,
   partnerError,
   onNextCard,
+  onPreviousCard,
   onResetFeed,
   onRetryFeed,
   onToggleSave,
   onOpenDetail,
   onVisitStore,
   onOpenSearch,
-  onOpenVoice,
   onOpenSettings,
 }: DiscoverViewModel) {
   const theme = useTheme();
+  const isWideWeb = useIsWideWeb();
   const translateY = useSharedValue(0);
+  const [stage, setStage] = useState({ width: 0, height: 0 });
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (active) setReduceMotion(enabled);
+      })
+      .catch(() => undefined);
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, []);
 
   const panGesture = Gesture.Pan()
     .activeOffsetY([-12, 12])
     .onUpdate((event) => {
       if (event.translationY < 0) {
         translateY.value = event.translationY * 0.65;
+      } else if (event.translationY > 0) {
+        translateY.value = event.translationY * (canGoPrevious ? 0.65 : 0.18);
       }
     })
     .onEnd((event) => {
       if (event.translationY < SWIPE_UP_THRESHOLD || event.velocityY < -800) {
         translateY.value = 0;
         runOnJS(onNextCard)();
+      } else if (
+        canGoPrevious &&
+        (event.translationY > SWIPE_DOWN_THRESHOLD || event.velocityY > 800)
+      ) {
+        translateY.value = 0;
+        runOnJS(onPreviousCard)();
       } else {
-        translateY.value = withSpring(0);
+        translateY.value = reduceMotion ? 0 : withSpring(0);
       }
     });
 
@@ -59,82 +89,82 @@ export function DiscoverView({
     transform: [{ translateY: translateY.value }],
   }));
 
+  const showHint = uiState.status === 'ready' && uiState.showSwipeHint;
+  const reservedBelowCard = 72 + (showHint ? 28 : 0) + (partnerError ? 24 : 0);
+  const availableHeight = Math.max(0, stage.height - reservedBelowCard);
+  const cardWidth =
+    stage.width > 0
+      ? Math.min(CARD_MAX_WIDTH, stage.width, availableHeight > 0 ? availableHeight * (4 / 5) : CARD_MAX_WIDTH)
+      : undefined;
+
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.root, { backgroundColor: theme.bg }]}>
-      <View style={styles.topBar}>
-        <View style={styles.brandRow}>
-          <View style={[styles.logoDotBox, { backgroundColor: brand.black }]}>
-            <Image source={splashLogo} style={styles.logoDot} contentFit="contain" />
+      {isWideWeb ? null : (
+        <View style={styles.topBar}>
+          <View style={styles.brandRow}>
+            <View style={[styles.logoDotBox, { backgroundColor: brand.black }]}>
+              <Image source={splashLogo} style={styles.logoDot} contentFit="contain" />
+            </View>
+            <Text style={[styles.brandName, { color: theme.textHeading }]}>Serendy</Text>
           </View>
-          <Text style={[styles.brandName, { color: theme.textHeading }]}>Serendy</Text>
-          <View style={[styles.demoBadge, { backgroundColor: theme.surface2 }]}>
-            <Text style={[styles.demoBadgeText, { color: theme.textMuted }]}>DEMO</Text>
+
+          <View style={styles.topActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Search products"
+              onPress={onOpenSearch}
+              style={({ pressed }) => [
+                styles.iconButton,
+                {
+                  backgroundColor: theme.surface2,
+                  transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
+                },
+              ]}
+            >
+              <SymbolView
+                name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
+                size={20}
+                tintColor={theme.textBody}
+              />
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Settings"
+              onPress={onOpenSettings}
+              style={({ pressed }) => [
+                styles.iconButton,
+                {
+                  backgroundColor: theme.surface2,
+                  transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
+                },
+              ]}
+            >
+              <SymbolView
+                name={{ ios: 'gearshape', android: 'settings', web: 'settings' }}
+                size={20}
+                tintColor={theme.textBody}
+              />
+            </Pressable>
           </View>
         </View>
+      )}
 
-        <View style={styles.topActions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Search products"
-            onPress={onOpenSearch}
-            style={({ pressed }) => [
-              styles.iconButton,
-              {
-                backgroundColor: theme.surface2,
-                transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-              },
-            ]}
-          >
-            <SymbolView
-              name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
-              size={20}
-              tintColor={theme.textBody}
-            />
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Voice search"
-            onPress={onOpenVoice}
-            style={({ pressed }) => [
-              styles.iconButton,
-              {
-                backgroundColor: theme.surface2,
-                transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-              },
-            ]}
-          >
-            <SymbolView
-              name={{ ios: 'mic', android: 'mic', web: 'mic' }}
-              size={20}
-              tintColor={theme.textBody}
-            />
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Settings"
-            onPress={onOpenSettings}
-            style={({ pressed }) => [
-              styles.iconButton,
-              {
-                backgroundColor: theme.surface2,
-                transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-              },
-            ]}
-          >
-            <SymbolView
-              name={{ ios: 'gearshape', android: 'settings', web: 'settings' }}
-              size={20}
-              tintColor={theme.textBody}
-            />
-          </Pressable>
-        </View>
-      </View>
-
-      <View style={styles.stage}>
+      <View
+        style={styles.stage}
+        onLayout={(event) => {
+          const { width, height } = event.nativeEvent.layout;
+          setStage((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+        }}
+      >
         {uiState.status === 'loading' ? (
-          <View style={[styles.skeletonCard, { backgroundColor: theme.surface2 }]}>
+          <View
+            style={[
+              styles.skeletonCard,
+              { backgroundColor: theme.surface2 },
+              cardWidth ? { width: cardWidth } : null,
+            ]}
+          >
             <View style={[styles.skeletonBar, { backgroundColor: theme.surface3 }]} />
           </View>
         ) : null}
@@ -174,56 +204,75 @@ export function DiscoverView({
             />
             <Text style={[styles.stateTitle, { color: theme.textHeading }]}>No more items</Text>
             <Text style={[styles.stateBody, { color: theme.textBody }]}>{uiState.message}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Restart demo feed"
-              onPress={onResetFeed}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                {
-                  backgroundColor: pressed ? theme.accentFillPressed : theme.accentFill,
-                  transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-                },
-              ]}
-            >
-              <Text style={[styles.primaryButtonText, { color: theme.onAccentFill }]}>
-                Restart feed
-              </Text>
-            </Pressable>
+            <View style={styles.emptyActions}>
+              {canGoPrevious ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous product"
+                  onPress={onPreviousCard}
+                  style={({ pressed }) => [
+                    styles.secondaryButton,
+                    {
+                      backgroundColor: pressed ? theme.surface3 : theme.surface2,
+                      transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
+                    },
+                  ]}
+                >
+                  <SymbolView
+                    name={{ ios: 'backward.fill', android: 'skip_previous', web: 'skip_previous' }}
+                    size={18}
+                    tintColor={theme.textBody}
+                  />
+                  <Text style={[styles.secondaryButtonText, { color: theme.textBody }]}>
+                    Previous
+                  </Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Restart demo feed"
+                onPress={onResetFeed}
+                style={({ pressed }) => [
+                  styles.primaryButton,
+                  {
+                    backgroundColor: pressed ? theme.accentFillPressed : theme.accentFill,
+                    transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
+                  },
+                ]}
+              >
+                <Text style={[styles.primaryButtonText, { color: theme.onAccentFill }]}>
+                  Restart feed
+                </Text>
+              </Pressable>
+            </View>
           </View>
         ) : null}
 
         {uiState.status === 'ready' ? (
-          <View style={styles.feedContent}>
+          <View style={[styles.feedContent, cardWidth ? { width: cardWidth } : null]}>
             <GestureDetector gesture={panGesture}>
               <Animated.View style={[styles.cardShell, animatedCardStyle]}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${uiState.currentItem.title}, ${uiState.formattedPrice}, ${uiState.currentItem.merchant.name}. Open details`}
+                  accessibilityLabel={`${uiState.currentItem.title}${uiState.currentItem.brand ? `, by ${uiState.currentItem.brand}` : ''}, ${uiState.formattedPrice}, ${uiState.currentItem.merchant.name}. Open details`}
                   onPress={onOpenDetail}
                   style={[styles.card, { backgroundColor: theme.surface1 }]}
                 >
                   <ProductVisual
-                    url={uiState.currentItem.image.url}
+                    source={uiState.currentItem.imageSource}
                     title={uiState.currentItem.title}
-                    isDemo={uiState.currentItem.isDemo}
                   />
 
                   <LinearGradient
-                    colors={['transparent', theme.scrim]}
-                    locations={[0, 1]}
+                    colors={scrim.stops}
+                    locations={scrim.locations}
                     style={styles.cardOverlay}
                   >
-                    <View style={styles.cardMetaRow}>
-                      <Text numberOfLines={1} style={[styles.merchantText, { color: brand.slate }]}>
-                        {uiState.currentItem.brand
-                          ? `${uiState.currentItem.brand} · ${uiState.currentItem.merchant.name}`
-                          : uiState.currentItem.merchant.name}
-                      </Text>
-                      <Text style={[styles.counterText, { color: brand.slate }]}>
-                        {uiState.position}/{uiState.totalCount}
-                      </Text>
-                    </View>
+                    <Text numberOfLines={1} style={[styles.merchantText, { color: brand.slate }]}>
+                      {uiState.currentItem.brand
+                        ? `${uiState.currentItem.brand} · ${uiState.currentItem.merchant.name}`
+                        : uiState.currentItem.merchant.name}
+                    </Text>
 
                     <Text
                       numberOfLines={2}
@@ -244,12 +293,40 @@ export function DiscoverView({
                     </View>
                   </LinearGradient>
                 </Pressable>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    uiState.currentItem.saved ? 'Remove from saved' : 'Save product'
+                  }
+                  accessibilityState={{ selected: uiState.currentItem.saved }}
+                  onPress={onToggleSave}
+                  style={({ pressed }) => [
+                    styles.saveButton,
+                    {
+                      backgroundColor: imageChrome.saveFill,
+                      transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
+                    },
+                  ]}
+                >
+                  <SymbolView
+                    name={
+                      uiState.currentItem.saved
+                        ? { ios: 'heart.fill', android: 'favorite', web: 'favorite' }
+                        : { ios: 'heart', android: 'favorite_border', web: 'favorite_border' }
+                    }
+                    size={22}
+                    tintColor={uiState.currentItem.saved ? theme.accentOnImage : brand.white}
+                  />
+                </Pressable>
               </Animated.View>
             </GestureDetector>
 
-            {uiState.showSwipeHint ? (
+            {showHint ? (
               <Text style={[styles.hintText, { color: theme.textMuted }]}>
-                Swipe up or tap Next for the next product · Tap card for details
+                {isWideWeb
+                  ? 'Tap card for details · Use Previous or Next below'
+                  : 'Swipe up for next · Swipe down for previous'}
               </Text>
             ) : null}
 
@@ -258,6 +335,28 @@ export function DiscoverView({
             ) : null}
 
             <View style={styles.actionBar}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Previous product"
+                accessibilityState={{ disabled: !canGoPrevious }}
+                disabled={!canGoPrevious}
+                onPress={onPreviousCard}
+                style={({ pressed }) => [
+                  styles.iconActionButton,
+                  {
+                    backgroundColor: pressed && canGoPrevious ? theme.surface3 : theme.surface2,
+                    opacity: canGoPrevious ? 1 : opacity.disabled,
+                    transform: [{ scale: pressed && canGoPrevious ? opacity.pressedScale : 1 }],
+                  },
+                ]}
+              >
+                <SymbolView
+                  name={{ ios: 'backward.fill', android: 'skip_previous', web: 'skip_previous' }}
+                  size={18}
+                  tintColor={canGoPrevious ? theme.textBody : theme.textMuted}
+                />
+              </Pressable>
+
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Next product"
@@ -276,32 +375,6 @@ export function DiscoverView({
                   tintColor={theme.textBody}
                 />
                 <Text style={[styles.secondaryButtonText, { color: theme.textBody }]}>Next</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  uiState.currentItem.saved ? 'Remove from saved' : 'Save product'
-                }
-                accessibilityState={{ selected: uiState.currentItem.saved }}
-                onPress={onToggleSave}
-                style={({ pressed }) => [
-                  styles.iconButtonLarge,
-                  {
-                    backgroundColor: pressed ? theme.surface3 : theme.surface2,
-                    transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-                  },
-                ]}
-              >
-                <SymbolView
-                  name={
-                    uiState.currentItem.saved
-                      ? { ios: 'heart.fill', android: 'favorite', web: 'favorite' }
-                      : { ios: 'heart', android: 'favorite_border', web: 'favorite_border' }
-                  }
-                  size={20}
-                  tintColor={uiState.currentItem.saved ? theme.accentText : theme.textBody}
-                />
               </Pressable>
 
               <Pressable
@@ -364,15 +437,6 @@ const styles = StyleSheet.create({
   brandName: {
     ...type.title,
   },
-  demoBadge: {
-    borderRadius: radius.pill,
-    paddingHorizontal: space.sm,
-    paddingVertical: 2,
-  },
-  demoBadgeText: {
-    ...type.caption,
-    fontWeight: '600',
-  },
   topActions: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -394,7 +458,7 @@ const styles = StyleSheet.create({
   },
   skeletonCard: {
     width: '100%',
-    maxWidth: 440,
+    maxWidth: CARD_MAX_WIDTH,
     aspectRatio: 4 / 5,
     borderRadius: radius.card,
     justifyContent: 'flex-end',
@@ -406,8 +470,8 @@ const styles = StyleSheet.create({
   },
   feedContent: {
     width: '100%',
-    maxWidth: 440,
-    gap: space.sm,
+    maxWidth: CARD_MAX_WIDTH,
+    gap: space.md,
   },
   cardShell: {
     width: '100%',
@@ -427,17 +491,7 @@ const styles = StyleSheet.create({
     padding: space.lg,
     gap: space.xs,
   },
-  cardMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.sm,
-  },
   merchantText: {
-    ...type.caption,
-    flex: 1,
-  },
-  counterText: {
     ...type.caption,
   },
   productTitle: {
@@ -453,6 +507,17 @@ const styles = StyleSheet.create({
   priceText: {
     ...type.price,
   },
+  saveButton: {
+    position: 'absolute',
+    top: space.md,
+    end: space.md,
+    width: touch.min,
+    height: touch.min,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
   hintText: {
     ...type.caption,
     textAlign: 'center',
@@ -465,7 +530,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: touch.gap,
-    marginTop: space.xs,
+  },
+  iconActionButton: {
+    width: touch.min,
+    height: touch.min,
+    borderRadius: radius.button,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: touch.gap,
   },
   secondaryButton: {
     minHeight: touch.min,
@@ -478,13 +555,6 @@ const styles = StyleSheet.create({
   },
   secondaryButtonText: {
     ...type.label,
-  },
-  iconButtonLarge: {
-    width: touch.min,
-    height: touch.min,
-    borderRadius: radius.button,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   primaryButton: {
     minHeight: 52,

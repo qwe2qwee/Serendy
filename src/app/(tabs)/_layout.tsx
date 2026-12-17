@@ -7,6 +7,7 @@ import {
   type SerendyTabIconConfig,
 } from '@/components/navigation/SerendyTabButton';
 import { useDemoCatalog } from '@/features/catalog/model/demoCatalogStore';
+import { useIsWideWeb } from '@/lib/layout';
 import { useTheme } from '@/theme';
 
 const TAB_ICONS: Record<'discover' | 'search' | 'saved' | 'assistant', SerendyTabIconConfig> = {
@@ -37,39 +38,65 @@ const TAB_ICONS: Record<'discover' | 'search' | 'saved' | 'assistant', SerendyTa
 };
 
 /**
- * Custom Tab Navigator using expo-router/ui (Tabs, TabSlot, TabList, TabTrigger).
- * Uses `asChild` + ref-forwarding SerendyTabBar & SerendyTabButton for full DI 6.4 fidelity.
+ * Custom Tab Navigator using expo-router/ui.
+ * Phone: Discover, Saved, Assistant. Search stays a route opened from the Discover icon.
+ * Wide web: the same destinations plus Search sit in a top bar.
  */
 export default function TabsLayout() {
   const theme = useTheme();
   const { savedIds } = useDemoCatalog();
+  const isWideWeb = useIsWideWeb();
+  const itemLayout = isWideWeb ? 'inline' : 'stacked';
+
+  const triggers = (
+    <>
+      <TabTrigger name="index" href="/" asChild>
+        <SerendyTabButton label="Discover" icon={TAB_ICONS.discover} layout={itemLayout} />
+      </TabTrigger>
+
+      {isWideWeb ? (
+        <TabTrigger name="search" href="/search" asChild>
+          <SerendyTabButton label="Search" icon={TAB_ICONS.search} layout={itemLayout} />
+        </TabTrigger>
+      ) : (
+        <TabTrigger
+          name="search"
+          href="/search"
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents="none"
+          style={styles.hiddenSearch}
+        />
+      )}
+
+      <TabTrigger name="saved" href="/saved" asChild>
+        <SerendyTabButton
+          label="Saved"
+          icon={TAB_ICONS.saved}
+          layout={itemLayout}
+          badgeCount={savedIds.size}
+        />
+      </TabTrigger>
+
+      <TabTrigger name="assistant" href="/assistant" asChild>
+        <SerendyTabButton label="Assistant" icon={TAB_ICONS.assistant} layout={itemLayout} />
+      </TabTrigger>
+    </>
+  );
 
   return (
     <Tabs style={[styles.root, { backgroundColor: theme.bg }]}>
+      {isWideWeb ? (
+        <TabList asChild>
+          <SerendyTabBar placement="top">{triggers}</SerendyTabBar>
+        </TabList>
+      ) : null}
       <TabSlot />
-      <TabList asChild>
-        <SerendyTabBar>
-          <TabTrigger name="index" href="/" asChild>
-            <SerendyTabButton label="Discover" icon={TAB_ICONS.discover} />
-          </TabTrigger>
-
-          <TabTrigger name="search" href="/search" asChild>
-            <SerendyTabButton label="Search" icon={TAB_ICONS.search} />
-          </TabTrigger>
-
-          <TabTrigger name="saved" href="/saved" asChild>
-            <SerendyTabButton
-              label="Saved"
-              icon={TAB_ICONS.saved}
-              badgeCount={savedIds.size}
-            />
-          </TabTrigger>
-
-          <TabTrigger name="assistant" href="/assistant" asChild>
-            <SerendyTabButton label="Assistant" icon={TAB_ICONS.assistant} />
-          </TabTrigger>
-        </SerendyTabBar>
-      </TabList>
+      {isWideWeb ? null : (
+        <TabList asChild>
+          <SerendyTabBar placement="bottom">{triggers}</SerendyTabBar>
+        </TabList>
+      )}
     </Tabs>
   );
 }
@@ -77,5 +104,12 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  hiddenSearch: {
+    position: 'absolute',
+    width: 0,
+    height: 0,
+    opacity: 0,
+    overflow: 'hidden',
   },
 });

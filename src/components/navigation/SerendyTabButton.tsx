@@ -17,6 +17,8 @@ export type SerendyTabButtonProps = Omit<TabTriggerSlotProps, 'ref'> &
     label: string;
     icon: SerendyTabIconConfig;
     badgeCount?: number;
+    /** Stacked icon+label in the phone dock, or a horizontal item in the wide web bar. */
+    layout?: 'stacked' | 'inline';
   };
 
 /**
@@ -29,6 +31,7 @@ export function SerendyTabButton({
   label,
   icon,
   badgeCount,
+  layout = 'stacked',
   isFocused = false,
   ref,
   ...props
@@ -49,13 +52,19 @@ export function SerendyTabButton({
       accessibilityLabel={badgeCount ? `${label}, ${badgeCount} saved` : label}
       style={({ pressed }) => [
         styles.trigger,
+        layout === 'inline' ? styles.triggerInline : styles.triggerStacked,
         {
           backgroundColor: isFocused ? activePillBg : 'transparent',
           transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
         },
       ]}
     >
-      <View style={styles.iconWrapper}>
+      <View
+        style={[
+          styles.iconWrapper,
+          layout === 'inline' && badgeCount && badgeCount > 0 ? styles.iconWrapperInlineBadged : null,
+        ]}
+      >
         <SymbolView
           name={{
             ios: isFocused ? icon.iosSelected : icon.iosDefault,
@@ -70,6 +79,7 @@ export function SerendyTabButton({
           <View
             style={[
               styles.badge,
+              layout === 'inline' ? styles.badgeInline : null,
               { backgroundColor: theme.accentFill, borderColor: theme.surface1 },
             ]}
           >
@@ -99,24 +109,39 @@ export function SerendyTabButton({
 
 const styles = StyleSheet.create({
   trigger: {
-    flex: 1,
-    minHeight: touch.min,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: space.xs,
     paddingHorizontal: space.sm,
+  },
+  triggerStacked: {
+    flex: 1,
+    minHeight: 54,
     gap: 2,
+  },
+  triggerInline: {
+    flexGrow: 0,
+    flexDirection: 'row',
+    minHeight: touch.min,
+    gap: space.sm,
+    paddingHorizontal: space.md,
   },
   iconWrapper: {
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
+    paddingTop: 2,
+    paddingHorizontal: space.sm,
+  },
+  iconWrapperInlineBadged: {
+    paddingHorizontal: 0,
+    marginEnd: space.sm,
   },
   badge: {
     position: 'absolute',
-    top: -4,
-    end: -12,
+    top: -2,
+    end: -8,
     minWidth: 16,
     height: 16,
     borderRadius: radius.pill,
@@ -124,6 +149,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  badgeInline: {
+    top: -6,
+    end: -10,
   },
   badgeText: {
     fontSize: 10,

@@ -4,7 +4,6 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppErrorFallbackView } from '@/components/AppErrorFallbackView';
 import { DemoCatalogProvider } from '@/features/catalog/model/demoCatalogStore';
@@ -25,11 +24,9 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   });
 
   return (
-    <SafeAreaProvider>
-      <AppThemeProvider>
-        <AppErrorFallbackView message={error.message} onAction={retry} />
-      </AppThemeProvider>
-    </SafeAreaProvider>
+    <AppThemeProvider>
+      <AppErrorFallbackView message={error.message} onAction={retry} />
+    </AppThemeProvider>
   );
 }
 
@@ -96,15 +93,13 @@ function RootNavigator() {
 
 export default function RootLayout() {
   return (
-    <SafeAreaProvider>
-      <AppThemeProvider>
-        <AppKeyboardProvider>
-          <DemoCatalogProvider>
-            <RootNavigator />
-          </DemoCatalogProvider>
-        </AppKeyboardProvider>
-      </AppThemeProvider>
-    </SafeAreaProvider>
+    <AppThemeProvider>
+      <AppKeyboardProvider>
+        <DemoCatalogProvider>
+          <RootNavigator />
+        </DemoCatalogProvider>
+      </AppKeyboardProvider>
+    </AppThemeProvider>
   );
 }
 

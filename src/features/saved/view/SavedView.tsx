@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AvailabilityBadge } from '@/components/AvailabilityBadge';
 import { ProductVisual } from '@/components/ProductVisual';
 import type { SavedViewModel } from '@/features/saved/viewmodel/useSavedViewModel';
-import { opacity, radius, space, touch, type, useTheme } from '@/theme';
+import { imageChrome, opacity, radius, space, touch, type, useTheme } from '@/theme';
 
 /** Presentational Saved Items grid with undo snackbar (DI 6.8 & 11). */
 export function SavedView({
@@ -54,54 +54,57 @@ export function SavedView({
         ) : (
           <View style={styles.grid}>
             {cards.map(({ item, formattedPrice }) => (
-              <Pressable
-                key={item.productId}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.title}, ${formattedPrice}`}
-                onPress={() => onOpenProduct(item.productId)}
-                style={({ pressed }) => [
-                  styles.gridCard,
-                  {
-                    backgroundColor: theme.surface1,
-                    transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-                  },
-                ]}
-              >
-                <View style={styles.visualWrap}>
+              <View key={item.productId} style={[styles.gridCard, { backgroundColor: theme.surface1 }]}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.title}, ${formattedPrice}, ${item.merchant.name}. Open details`}
+                  onPress={() => onOpenProduct(item.productId)}
+                  style={({ pressed }) => [
+                    styles.cardLink,
+                    { transform: [{ scale: pressed ? opacity.pressedScale : 1 }] },
+                  ]}
+                >
                   <ProductVisual
-                    url={item.image.url}
+                    source={item.imageSource}
                     title={item.title}
                     aspectRatio={4 / 5}
                     style={styles.visual}
-                    isDemo={item.isDemo}
                   />
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Remove ${item.title} from saved`}
-                    onPress={() => onRemoveSaved(item.productId, item.title)}
-                    style={[styles.heartPill, { backgroundColor: theme.overlay }]}
-                  >
-                    <SymbolView
-                      name={{ ios: 'heart.fill', android: 'favorite', web: 'favorite' }}
-                      size={18}
-                      tintColor={theme.accentOnImage}
-                    />
-                  </Pressable>
-                </View>
 
-                <View style={styles.cardBody}>
-                  <Text numberOfLines={1} style={[styles.merchant, { color: theme.textMuted }]}>
-                    {item.merchant.name}
-                  </Text>
-                  <Text numberOfLines={2} style={[styles.title, { color: theme.textHeading }]}>
-                    {item.title}
-                  </Text>
-                  <Text style={[styles.price, { color: theme.textHeading }]}>
-                    {formattedPrice}
-                  </Text>
-                  <AvailabilityBadge status={item.availability.status} />
-                </View>
-              </Pressable>
+                  <View style={styles.cardBody}>
+                    <Text numberOfLines={1} style={[styles.merchant, { color: theme.textMuted }]}>
+                      {item.merchant.name}
+                    </Text>
+                    <Text numberOfLines={2} style={[styles.title, { color: theme.textHeading }]}>
+                      {item.title}
+                    </Text>
+                    <Text style={[styles.price, { color: theme.textHeading }]}>
+                      {formattedPrice}
+                    </Text>
+                    <AvailabilityBadge status={item.availability.status} />
+                  </View>
+                </Pressable>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${item.title} from saved`}
+                  accessibilityState={{ selected: true }}
+                  onPress={() => onRemoveSaved(item.productId, item.title)}
+                  style={({ pressed }) => [
+                    styles.heartPill,
+                    {
+                      backgroundColor: imageChrome.saveFill,
+                      transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
+                    },
+                  ]}
+                >
+                  <SymbolView
+                    name={{ ios: 'heart.fill', android: 'favorite', web: 'favorite' }}
+                    size={18}
+                    tintColor={theme.accentOnImage}
+                  />
+                </Pressable>
+              </View>
             ))}
           </View>
         )}
@@ -171,14 +174,15 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   gridCard: {
+    position: 'relative',
     width: '48%',
-    flexGrow: 1,
     minWidth: 150,
+    maxWidth: 296,
     borderRadius: radius.card,
     overflow: 'hidden',
   },
-  visualWrap: {
-    position: 'relative',
+  cardLink: {
+    width: '100%',
   },
   visual: {
     borderRadius: 0,
@@ -192,6 +196,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 2,
   },
   cardBody: {
     padding: space.md,

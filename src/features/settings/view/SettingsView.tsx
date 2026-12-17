@@ -1,4 +1,5 @@
 import { SymbolView } from 'expo-symbols';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -25,6 +26,7 @@ export function SettingsView({
   onBack,
 }: SettingsViewModel) {
   const theme = useTheme();
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
@@ -66,7 +68,8 @@ export function SettingsView({
                   style={({ pressed }) => [
                     styles.chip,
                     {
-                      backgroundColor: active ? theme.accentFill : theme.surface2,
+                      backgroundColor: active ? theme.surface3 : theme.surface2,
+                      borderColor: active ? theme.borderStrong : 'transparent',
                       transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
                     },
                   ]}
@@ -74,7 +77,10 @@ export function SettingsView({
                   <Text
                     style={[
                       styles.chipText,
-                      { color: active ? theme.onAccentFill : theme.textBody },
+                      {
+                        color: active ? theme.textHeading : theme.textBody,
+                        fontWeight: active ? '700' : '600',
+                      },
                     ]}
                   >
                     {active ? `✓ ${label}` : label}
@@ -86,9 +92,7 @@ export function SettingsView({
         </View>
 
         <View style={[styles.card, { backgroundColor: theme.surface1 }]}>
-          <Text style={[styles.sectionTitle, { color: theme.textHeading }]}>
-            Market & Currency (MB 5.12)
-          </Text>
+          <Text style={[styles.sectionTitle, { color: theme.textHeading }]}>Market & Currency</Text>
           <Text style={[styles.caption, { color: theme.textMuted }]}>
             Selected: {market.label} · Locale {market.locale}
           </Text>
@@ -104,13 +108,19 @@ export function SettingsView({
                   onPress={() => onSelectMarket(m.countryCode)}
                   style={[
                     styles.chip,
-                    { backgroundColor: active ? theme.accentFill : theme.surface2 },
+                    {
+                      backgroundColor: active ? theme.surface3 : theme.surface2,
+                      borderColor: active ? theme.borderStrong : 'transparent',
+                    },
                   ]}
                 >
                   <Text
                     style={[
                       styles.chipText,
-                      { color: active ? theme.onAccentFill : theme.textBody },
+                      {
+                        color: active ? theme.textHeading : theme.textBody,
+                        fontWeight: active ? '700' : '600',
+                      },
                     ]}
                   >
                     {active ? `✓ ${m.label}` : m.label}
@@ -122,16 +132,7 @@ export function SettingsView({
         </View>
 
         <View style={[styles.card, { backgroundColor: theme.surface1 }]}>
-          <Text style={[styles.sectionTitle, { color: theme.textHeading }]}>
-            Identity, Age & Notifications (MB 5.9, 5.14)
-          </Text>
-          <Text style={[styles.body, { color: theme.textBody }]}>
-            Session: {session.isAnonymous ? 'Anonymous guest (authenticated role)' : 'Permanent account'}
-          </Text>
-          <Text style={[styles.caption, { color: theme.textMuted }]}>
-            Age check: {session.ageConfirmed ? 'Confirmed' : 'Pending'} · App v{appVersion}
-          </Text>
-
+          <Text style={[styles.sectionTitle, { color: theme.textHeading }]}>Notifications</Text>
           <View style={styles.chipRow}>
             <Pressable
               accessibilityRole="button"
@@ -140,9 +141,8 @@ export function SettingsView({
               style={[
                 styles.chip,
                 {
-                  backgroundColor: session.notificationsEnabled
-                    ? theme.accentFill
-                    : theme.surface2,
+                  backgroundColor: session.notificationsEnabled ? theme.surface3 : theme.surface2,
+                  borderColor: session.notificationsEnabled ? theme.borderStrong : 'transparent',
                 },
               ]}
             >
@@ -150,29 +150,46 @@ export function SettingsView({
                 style={[
                   styles.chipText,
                   {
-                    color: session.notificationsEnabled
-                      ? theme.onAccentFill
-                      : theme.textBody,
+                    color: session.notificationsEnabled ? theme.textHeading : theme.textBody,
+                    fontWeight: session.notificationsEnabled ? '700' : '600',
                   },
                 ]}
               >
                 {session.notificationsEnabled ? '✓ Push alerts On' : 'Push alerts Off'}
               </Text>
             </Pressable>
+          </View>
+        </View>
 
+        <View style={[styles.card, { backgroundColor: theme.surface1 }]}>
+          <Text style={[styles.sectionTitle, { color: theme.textHeading }]}>Account & Privacy</Text>
+          <Text style={[styles.body, { color: theme.textBody }]}>
+            {session.isAnonymous ? 'Anonymous guest' : 'Permanent account'}
+          </Text>
+          <Text style={[styles.caption, { color: theme.textMuted }]}>
+            Age check: {session.ageConfirmed ? 'Confirmed' : 'Pending'} · App v{appVersion}
+          </Text>
+
+          <View style={styles.chipRow}>
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ selected: session.ageConfirmed }}
               onPress={onConfirmAge}
               style={[
                 styles.chip,
-                { backgroundColor: session.ageConfirmed ? theme.accentFill : theme.surface2 },
+                {
+                  backgroundColor: session.ageConfirmed ? theme.surface3 : theme.surface2,
+                  borderColor: session.ageConfirmed ? theme.borderStrong : 'transparent',
+                },
               ]}
             >
               <Text
                 style={[
                   styles.chipText,
-                  { color: session.ageConfirmed ? theme.onAccentFill : theme.textBody },
+                  {
+                    color: session.ageConfirmed ? theme.textHeading : theme.textBody,
+                    fontWeight: session.ageConfirmed ? '700' : '600',
+                  },
                 ]}
               >
                 {session.ageConfirmed ? '✓ Age confirmed' : 'Confirm age gate'}
@@ -183,39 +200,50 @@ export function SettingsView({
               <Pressable
                 accessibilityRole="button"
                 onPress={onUpgradeDemoAccount}
-                style={[styles.chip, { backgroundColor: theme.surface2 }]}
+                style={[styles.chip, { backgroundColor: theme.surface2, borderColor: 'transparent' }]}
               >
-                <Text style={[styles.chipText, { color: theme.textBody }]}>
-                  Upgrade account (Demo)
-                </Text>
+                <Text style={[styles.chipText, { color: theme.textBody }]}>Upgrade account</Text>
               </Pressable>
             ) : null}
 
             <Pressable
               accessibilityRole="button"
               onPress={onDeleteDemoAccount}
-              style={[styles.chip, { backgroundColor: theme.surface2 }]}
+              style={[styles.chip, { backgroundColor: theme.surface2, borderColor: 'transparent' }]}
             >
-              <Text style={[styles.chipText, { color: theme.danger }]}>
-                Delete account & data (Demo)
-              </Text>
+              <Text style={[styles.chipText, { color: theme.danger }]}>Delete account & data</Text>
             </Pressable>
           </View>
         </View>
 
-        <View style={[styles.card, { backgroundColor: theme.surface1 }]}>
-          <Text style={[styles.sectionTitle, { color: theme.textHeading }]}>
-            Session Analytics Log ({recordedEvents.length})
-          </Text>
-          <Text style={[styles.caption, { color: theme.textMuted }]}>
-            Validates MB 10.1 event tracking before Supabase ingest_events_v1.
-          </Text>
-          {recordedEvents.slice(0, 6).map((evt) => (
-            <Text key={evt.id} numberOfLines={1} style={[styles.eventLine, { color: theme.textBody }]}>
-              • {evt.event_type} ({JSON.stringify(evt.metadata)})
-            </Text>
-          ))}
-        </View>
+        {__DEV__ ? (
+          <View style={[styles.card, { backgroundColor: theme.surface1 }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: diagnosticsOpen }}
+              onPress={() => setDiagnosticsOpen((open) => !open)}
+              style={styles.diagnosticsToggle}
+            >
+              <Text style={[styles.sectionTitle, { color: theme.textHeading }]}>
+                Developer diagnostics
+              </Text>
+              <Text style={[styles.caption, { color: theme.textMuted }]}>
+                {diagnosticsOpen ? 'Hide' : `${recordedEvents.length} events`}
+              </Text>
+            </Pressable>
+            {diagnosticsOpen
+              ? recordedEvents.slice(0, 6).map((evt) => (
+                  <Text
+                    key={evt.id}
+                    numberOfLines={1}
+                    style={[styles.eventLine, { color: theme.textBody }]}
+                  >
+                    {evt.event_type} ({JSON.stringify(evt.metadata)})
+                  </Text>
+                ))
+              : null}
+          </View>
+        ) : null}
 
         <Pressable
           accessibilityRole="button"
@@ -243,6 +271,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
@@ -272,6 +303,13 @@ const styles = StyleSheet.create({
     padding: space.lg,
     gap: space.sm,
   },
+  diagnosticsToggle: {
+    minHeight: touch.min,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+  },
   sectionTitle: {
     ...type.headline,
   },
@@ -293,6 +331,7 @@ const styles = StyleSheet.create({
   chip: {
     minHeight: touch.min,
     borderRadius: radius.pill,
+    borderWidth: 1.5,
     paddingHorizontal: space.lg,
     alignItems: 'center',
     justifyContent: 'center',

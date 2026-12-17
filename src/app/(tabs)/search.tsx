@@ -1,4 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
+import Head from 'expo-router/head';
 
 import { SearchView } from '@/features/search/view/SearchView';
 import { useSearchViewModel } from '@/features/search/viewmodel/useSearchViewModel';
@@ -7,5 +8,12 @@ import { useSearchViewModel } from '@/features/search/viewmodel/useSearchViewMod
 export default function SearchRoute() {
   const { q } = useLocalSearchParams<{ q?: string }>();
   const viewModel = useSearchViewModel(q);
-  return <SearchView {...viewModel} />;
+  return (
+    <>
+      <Head>
+        <title>Search · Serendy</title>
+      </Head>
+      <SearchView {...viewModel} />
+    </>
+  );
 }

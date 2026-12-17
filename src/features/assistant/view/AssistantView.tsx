@@ -15,6 +15,7 @@ export function AssistantView({
   inputText,
   messages,
   suggestions,
+  showSuggestions,
   onChangeInput,
   onSubmitPrompt,
   onOpenProduct,
@@ -26,9 +27,6 @@ export function AssistantView({
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <View style={styles.header}>
           <Text style={[styles.heading, { color: theme.textHeading }]}>Assistant</Text>
-          <Text style={[styles.caption, { color: theme.textMuted }]}>
-            Structured catalog filters · Demo mode
-          </Text>
         </View>
 
         <KeyboardChatScrollView
@@ -44,6 +42,22 @@ export function AssistantView({
               ) : (
                 <View style={styles.assistantBlock}>
                   <Text style={[styles.messageText, { color: theme.textBody }]}>{msg.text}</Text>
+                  {showSuggestions && msg.id === 'welcome' ? (
+                    <View style={styles.suggestionsRow}>
+                      {suggestions.map((suggestion) => (
+                        <Pressable
+                          key={suggestion}
+                          accessibilityRole="button"
+                          onPress={() => onSubmitPrompt(suggestion)}
+                          style={[styles.suggestionChip, { backgroundColor: theme.surface2 }]}
+                        >
+                          <Text style={[styles.suggestionText, { color: theme.textBody }]}>
+                            {suggestion}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
                   {msg.products && msg.products.length > 0 ? (
                     <ScrollView
                       horizontal
@@ -65,11 +79,10 @@ export function AssistantView({
                           ]}
                         >
                           <ProductVisual
-                            url={item.image.url}
+                            source={item.imageSource}
                             title={item.title}
                             aspectRatio={1}
                             style={styles.miniImage}
-                            isDemo={item.isDemo}
                           />
                           <Text numberOfLines={2} style={[styles.miniTitle, { color: theme.textHeading }]}>
                             {item.title}
@@ -91,25 +104,6 @@ export function AssistantView({
         </KeyboardChatScrollView>
 
         <View style={[styles.composerWrap, { borderTopColor: theme.divider, backgroundColor: theme.bg }]}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.suggestionsRow}
-          >
-            {suggestions.map((suggestion) => (
-              <Pressable
-                key={suggestion}
-                accessibilityRole="button"
-                onPress={() => onSubmitPrompt(suggestion)}
-                style={[styles.suggestionChip, { backgroundColor: theme.surface2 }]}
-              >
-                <Text style={[styles.suggestionText, { color: theme.textBody }]}>
-                  {suggestion}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-
           <View style={styles.inputRow}>
             <TextInput
               value={inputText}
@@ -160,6 +154,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     paddingHorizontal: space.lg,
     paddingTop: space.md,
     paddingBottom: space.sm,
@@ -167,9 +164,6 @@ const styles = StyleSheet.create({
   },
   heading: {
     ...type.display,
-  },
-  caption: {
-    ...type.caption,
   },
   chatContent: {
     paddingHorizontal: space.lg,
@@ -226,6 +220,8 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   suggestionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: touch.gap,
   },
   suggestionChip: {
@@ -239,6 +235,9 @@ const styles = StyleSheet.create({
     ...type.label,
   },
   inputRow: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: touch.gap,

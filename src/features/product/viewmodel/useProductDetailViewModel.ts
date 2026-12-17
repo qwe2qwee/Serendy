@@ -4,12 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDemoCatalog, type DemoProductDetail } from '@/features/catalog/model/demoCatalogStore';
 import { createOutboundClickId, trackEvent } from '@/lib/analytics';
 import { triggerErrorHaptic } from '@/lib/haptics';
-import { formatMoney } from '@/lib/localization';
+import { formatMoney, formatOfferFreshness } from '@/lib/localization';
 import { openPartnerUrl } from '@/lib/partnerLinking';
 
 export interface ProductDetailViewModel {
   item: DemoProductDetail | null;
   formattedPrice: string;
+  freshnessLabel: string;
   activeImageIndex: number;
   selectedVariantId: string | null;
   isAvailableInMarket: boolean;
@@ -56,6 +57,18 @@ export function useProductDetailViewModel(productId?: string): ProductDetailView
     [item, market.locale],
   );
 
+  const freshnessLabel = useMemo(
+    () =>
+      item
+        ? formatOfferFreshness(
+            item.availability.status,
+            item.availability.checkedAt,
+            item.countryCode,
+          )
+        : '',
+    [item],
+  );
+
   const selectedVariant = useMemo(
     () => item?.variants.find((v) => v.id === selectedVariantId) ?? null,
     [item, selectedVariantId],
@@ -79,6 +92,7 @@ export function useProductDetailViewModel(productId?: string): ProductDetailView
 
   const canVisitStore = Boolean(
     item &&
+      isAvailableInMarket &&
       item.availability.status !== 'unavailable' &&
       (!selectedVariant || selectedVariant.availabilityStatus !== 'unavailable'),
   );
@@ -142,6 +156,7 @@ export function useProductDetailViewModel(productId?: string): ProductDetailView
   return {
     item,
     formattedPrice,
+    freshnessLabel,
     activeImageIndex,
     selectedVariantId,
     isAvailableInMarket,

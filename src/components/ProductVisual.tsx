@@ -1,59 +1,54 @@
-import { Image } from 'expo-image';
+import { Image, type ImageProps } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { radius, space, type, useTheme } from '@/theme';
+import { radius, useTheme } from '@/theme';
 
 interface ProductVisualProps {
-  url: string;
+  source?: ImageProps['source'] | null;
+  /** Remote url used when no local source is passed. Empty string shows the fallback. */
+  url?: string;
   title: string;
-  aspectRatio?: number;
+  /** Pass null to size the frame from style width/height instead of 4:5. */
+  aspectRatio?: number | null;
   style?: StyleProp<ViewStyle>;
-  isDemo?: boolean;
 }
 
 /**
- * Shared 4:5 (default) product visual surface with expo-image caching,
- * graceful image-failed fallback, and explicit demo placeholder handling.
+ * Product photography surface. Name and price stay outside this frame (DI 6.7)
+ * so a failed image is an icon, not a second copy of the title.
  */
 export function ProductVisual({
+  source,
   url,
   title,
   aspectRatio = 4 / 5,
   style,
-  isDemo = false,
 }: ProductVisualProps) {
   const theme = useTheme();
   const [hasError, setHasError] = useState(false);
-
-  const showFallback = !url || hasError;
+  const resolved = source ?? (url ? { uri: url } : null);
+  const showFallback = !resolved || hasError;
 
   return (
     <View
       style={[
         styles.container,
-        { backgroundColor: theme.surface2, aspectRatio },
+        { backgroundColor: theme.surface2 },
+        aspectRatio != null ? { aspectRatio } : null,
         style,
       ]}
     >
       {showFallback ? (
-        <View style={styles.fallback}>
-          <SymbolView
-            name={{ ios: 'photo', android: 'image', web: 'image' }}
-            size={36}
-            tintColor={theme.textMuted}
-          />
-          <Text
-            numberOfLines={2}
-            style={[styles.fallbackTitle, { color: theme.textMuted }]}
-          >
-            {isDemo ? `Demo preview · ${title}` : title}
-          </Text>
-        </View>
+        <SymbolView
+          name={{ ios: 'photo', android: 'image', web: 'image' }}
+          size={36}
+          tintColor={theme.textMuted}
+        />
       ) : (
         <Image
-          source={{ uri: url }}
+          source={resolved}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           transition={200}
@@ -72,15 +67,5 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  fallback: {
-    paddingHorizontal: space.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-  },
-  fallbackTitle: {
-    ...type.caption,
-    textAlign: 'center',
   },
 });

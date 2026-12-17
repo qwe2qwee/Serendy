@@ -1,4 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
+import Head from 'expo-router/head';
 
 import { ProductDetailView } from '@/features/product/view/ProductDetailView';
 import { useProductDetailViewModel } from '@/features/product/viewmodel/useProductDetailViewModel';
@@ -7,5 +8,13 @@ import { useProductDetailViewModel } from '@/features/product/viewmodel/useProdu
 export default function ProductDetailRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const viewModel = useProductDetailViewModel(id);
-  return <ProductDetailView {...viewModel} />;
+  const pageTitle = viewModel.item ? `${viewModel.item.title} · Serendy` : 'Product · Serendy';
+  return (
+    <>
+      <Head>
+        <title>{pageTitle}</title>
+      </Head>
+      <ProductDetailView {...viewModel} />
+    </>
+  );
 }

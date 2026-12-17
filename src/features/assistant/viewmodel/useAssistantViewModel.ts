@@ -32,6 +32,7 @@ export interface AssistantViewModel {
   inputText: string;
   messages: AssistantMessageItem[];
   suggestions: string[];
+  showSuggestions: boolean;
   onChangeInput: (value: string) => void;
   onSubmitPrompt: (promptOverride?: string) => void;
   onOpenProduct: (productId: string) => void;
@@ -107,6 +108,7 @@ export function useAssistantViewModel(): AssistantViewModel {
     inputText,
     messages,
     suggestions: SUGGESTION_CHIPS,
+    showSuggestions: messages.every((message) => message.role !== 'user'),
     onChangeInput: setInputText,
     onSubmitPrompt,
     onOpenProduct,

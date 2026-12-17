@@ -35,6 +35,9 @@ export function SearchView({
 }: SearchViewModel) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const advancedFilterCount =
+    (onlyAvailable ? 1 : 0) + (priceFilter !== 'all' ? 1 : 0) + (selectedMerchant ? 1 : 0);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.root, { backgroundColor: theme.bg }]}>
@@ -100,44 +103,29 @@ export function SearchView({
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ selected: onlyAvailable }}
-            onPress={onToggleAvailable}
+            accessibilityState={{ expanded: filtersOpen }}
+            accessibilityLabel="Filters"
+            onPress={() => setFiltersOpen((open) => !open)}
             style={[
               styles.chip,
-              { backgroundColor: onlyAvailable ? theme.accentFill : theme.surface2 },
+              styles.filtersChip,
+              { backgroundColor: advancedFilterCount > 0 ? theme.accentFill : theme.surface2 },
             ]}
           >
+            <SymbolView
+              name={{ ios: 'slider.horizontal.3', android: 'tune', web: 'tune' }}
+              size={16}
+              tintColor={advancedFilterCount > 0 ? theme.onAccentFill : theme.textBody}
+            />
             <Text
               style={[
                 styles.chipText,
-                { color: onlyAvailable ? theme.onAccentFill : theme.textBody },
+                { color: advancedFilterCount > 0 ? theme.onAccentFill : theme.textBody },
               ]}
             >
-              {onlyAvailable ? '✓ In stock' : 'In stock'}
+              {advancedFilterCount > 0 ? `Filters ${advancedFilterCount}` : 'Filters'}
             </Text>
           </Pressable>
-
-          {PRICE_FILTER_OPTIONS.filter((opt) => opt.key !== 'all').map((opt) => {
-            const active = priceFilter === opt.key;
-            return (
-              <Pressable
-                key={opt.key}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                onPress={() => onSelectPriceFilter(active ? 'all' : opt.key)}
-                style={[
-                  styles.chip,
-                  { backgroundColor: active ? theme.accentFill : theme.surface2 },
-                ]}
-              >
-                <Text
-                  style={[styles.chipText, { color: active ? theme.onAccentFill : theme.textBody }]}
-                >
-                  {active ? `✓ ${opt.label}` : opt.label}
-                </Text>
-              </Pressable>
-            );
-          })}
 
           {categories.map((category) => {
             const active = selectedCategory === category;
@@ -162,29 +150,85 @@ export function SearchView({
           })}
         </ScrollView>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-          {merchants.map((merchant) => {
-            const active = selectedMerchant === merchant;
-            return (
-              <Pressable
-                key={merchant}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                onPress={() => onSelectMerchant(active ? null : merchant)}
+        {filtersOpen ? (
+          <View style={[styles.filterPanel, { backgroundColor: theme.surface1 }]}>
+            <Text style={[styles.filterLabel, { color: theme.textMuted }]}>Availability</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: onlyAvailable }}
+              onPress={onToggleAvailable}
+              style={[
+                styles.chip,
+                { backgroundColor: onlyAvailable ? theme.accentFill : theme.surface2 },
+              ]}
+            >
+              <Text
                 style={[
-                  styles.chip,
-                  { backgroundColor: active ? theme.accentFill : theme.surface1 },
+                  styles.chipText,
+                  { color: onlyAvailable ? theme.onAccentFill : theme.textBody },
                 ]}
               >
-                <Text
-                  style={[styles.chipText, { color: active ? theme.onAccentFill : theme.textMuted }]}
-                >
-                  {active ? `✓ ${merchant}` : merchant}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+                {onlyAvailable ? '✓ In stock' : 'In stock'}
+              </Text>
+            </Pressable>
+
+            <Text style={[styles.filterLabel, { color: theme.textMuted }]}>Price</Text>
+            <View style={styles.chipRow}>
+              {PRICE_FILTER_OPTIONS.map((opt) => {
+                const active = priceFilter === opt.key;
+                return (
+                  <Pressable
+                    key={opt.key}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => onSelectPriceFilter(opt.key)}
+                    style={[
+                      styles.chip,
+                      { backgroundColor: active ? theme.accentFill : theme.surface2 },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        { color: active ? theme.onAccentFill : theme.textBody },
+                      ]}
+                    >
+                      {active ? `✓ ${opt.label}` : opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text style={[styles.filterLabel, { color: theme.textMuted }]}>Store</Text>
+            <View style={styles.chipRow}>
+              {merchants.map((merchant) => {
+                const active = selectedMerchant === merchant;
+                return (
+                  <Pressable
+                    key={merchant}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => onSelectMerchant(active ? null : merchant)}
+                    style={[
+                      styles.chip,
+                      { backgroundColor: active ? theme.accentFill : theme.surface2 },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        { color: active ? theme.onAccentFill : theme.textBody },
+                      ]}
+                    >
+                      {active ? `✓ ${merchant}` : merchant}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
 
         {results.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.surface1 }]}>
@@ -223,11 +267,10 @@ export function SearchView({
                 ]}
               >
                 <ProductVisual
-                  url={item.image.url}
+                  source={item.imageSource}
                   title={item.title}
                   aspectRatio={1}
                   style={styles.thumb}
-                  isDemo={item.isDemo}
                 />
                 <View style={styles.rowBody}>
                   <Text numberOfLines={1} style={[styles.rowMeta, { color: theme.textMuted }]}>
@@ -314,7 +357,21 @@ const styles = StyleSheet.create({
   },
   chipRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: touch.gap,
+  },
+  filtersChip: {
+    flexDirection: 'row',
+    gap: space.xs,
+  },
+  filterPanel: {
+    borderRadius: radius.card,
+    padding: space.lg,
+    gap: space.sm,
+  },
+  filterLabel: {
+    ...type.caption,
+    marginTop: space.xs,
   },
   chip: {
     minHeight: 36,
@@ -348,17 +405,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   list: {
-    gap: space.md,
+    gap: space.lg,
   },
   rowCard: {
     flexDirection: 'row',
     borderRadius: radius.card,
-    padding: space.md,
+    padding: space.lg,
     gap: space.md,
     alignItems: 'center',
   },
   thumb: {
-    width: 84,
+    width: 96,
     borderRadius: radius.button,
   },
   rowBody: {

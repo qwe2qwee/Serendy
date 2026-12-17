@@ -1,23 +1,35 @@
 import type { TabListProps } from 'expo-router/ui';
+import { useRouter } from 'expo-router';
 import { useEffect, useState, type ComponentProps } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SymbolView } from 'expo-symbols';
 
 import { KeyboardEvents } from '@/lib/keyboard';
-import { space, touch, useTheme } from '@/theme';
+import { opacity, radius, space, touch, type, useTheme } from '@/theme';
 
 export type SerendyTabBarProps = Omit<TabListProps, 'ref'> &
-  Pick<ComponentProps<typeof View>, 'ref'>;
+  Pick<ComponentProps<typeof View>, 'ref'> & {
+    placement?: 'top' | 'bottom';
+  };
 
 /**
  * Custom TabList container for expo-router/ui.
- * Handles bottom safe-area insets explicitly (required by TabList asChild)
- * and hides automatically while the software keyboard is open on mobile.
+ * Phone: calm bottom dock that hides while the keyboard is open.
+ * Wide web: a single top bar with the wordmark and Settings.
  */
-export function SerendyTabBar({ children, style, ref, ...props }: SerendyTabBarProps) {
+export function SerendyTabBar({
+  children,
+  style,
+  ref,
+  placement = 'bottom',
+  ...props
+}: SerendyTabBarProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  const isTop = placement === 'top';
 
   useEffect(() => {
     if (Platform.OS === 'web') {
@@ -36,7 +48,7 @@ export function SerendyTabBar({ children, style, ref, ...props }: SerendyTabBarP
     };
   }, []);
 
-  if (isKeyboardVisible) {
+  if (!isTop && isKeyboardVisible) {
     return null;
   }
 
@@ -45,26 +57,62 @@ export function SerendyTabBar({ children, style, ref, ...props }: SerendyTabBarP
       ref={ref}
       {...props}
       style={[
-        styles.wrapper,
+        isTop ? styles.top : styles.bottom,
         {
           backgroundColor: theme.surface1,
-          borderTopColor: theme.divider,
-          paddingBottom: Math.max(insets.bottom, space.sm),
-          paddingStart: Math.max(insets.left, space.md),
-          paddingEnd: Math.max(insets.right, space.md),
+          paddingTop: isTop ? Math.max(insets.top, space.md) : 10,
+          paddingBottom: isTop ? space.sm : Math.max(insets.bottom, space.sm),
+          paddingStart: Math.max(insets.left, space.lg),
+          paddingEnd: Math.max(insets.right, space.lg),
         },
         style,
       ]}
     >
-      <View style={styles.inner}>{children}</View>
+      {isTop ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Serendy home"
+          onPress={() => router.push('/')}
+          style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}
+        >
+          <Text style={[styles.brand, { color: theme.textHeading }]}>Serendy</Text>
+        </Pressable>
+      ) : null}
+
+      <View style={[styles.inner, isTop ? styles.innerTop : null]}>{children}</View>
+
+      {isTop ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Settings"
+          onPress={() => router.push('/settings')}
+          style={({ pressed }) => [
+            styles.settingsButton,
+            {
+              backgroundColor: theme.surface2,
+              transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
+            },
+          ]}
+        >
+          <SymbolView
+            name={{ ios: 'gearshape', android: 'settings', web: 'settings' }}
+            size={20}
+            tintColor={theme.textBody}
+          />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: space.sm,
+  bottom: {
+    paddingTop: 10,
+  },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.lg,
   },
   inner: {
     flexDirection: 'row',
@@ -74,5 +122,22 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 640,
     alignSelf: 'center',
+  },
+  innerTop: {
+    flex: 1,
+    width: undefined,
+    maxWidth: 720,
+    justifyContent: 'center',
+    gap: space.xs,
+  },
+  brand: {
+    ...type.title,
+  },
+  settingsButton: {
+    width: touch.min,
+    height: touch.min,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

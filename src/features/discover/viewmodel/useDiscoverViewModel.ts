@@ -22,8 +22,10 @@ export type DiscoverFeedUiState =
 
 export interface DiscoverViewModel {
   uiState: DiscoverFeedUiState;
+  canGoPrevious: boolean;
   partnerError: string | null;
   onNextCard: () => void;
+  onPreviousCard: () => void;
   onResetFeed: () => void;
   onRetryFeed: () => void;
   onToggleSave: () => void;
@@ -107,6 +109,13 @@ export function useDiscoverViewModel(): DiscoverViewModel {
     setCursorIndex((prev) => Math.min(prev + 1, feedItems.length));
   }, [currentItem, feedItems.length, markOnboardingHintSeen]);
 
+  const canGoPrevious = cursorIndex > 0;
+
+  const onPreviousCard = useCallback(() => {
+    setPartnerError(null);
+    setCursorIndex((prev) => Math.max(0, prev - 1));
+  }, []);
+
   const onResetFeed = useCallback(() => {
     setPartnerError(null);
     setErrorMsg(null);
@@ -170,8 +179,10 @@ export function useDiscoverViewModel(): DiscoverViewModel {
 
   return {
     uiState,
+    canGoPrevious,
     partnerError,
     onNextCard,
+    onPreviousCard,
     onResetFeed,
     onRetryFeed,
     onToggleSave,

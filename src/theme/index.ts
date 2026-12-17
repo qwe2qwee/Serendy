@@ -1,6 +1,7 @@
 export { AppThemeProvider, useTheme, useThemeController } from '@/theme/ThemeProvider';
 export {
   brand,
+  imageChrome,
   opacity,
   radius,
   scrim,

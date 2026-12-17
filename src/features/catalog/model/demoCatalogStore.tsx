@@ -15,6 +15,10 @@ import {
   type MarketCountry,
   type MarketOption,
 } from '@/features/catalog/model/demoCatalog';
+import {
+  resolveCatalogImage,
+  type CatalogImageSource,
+} from '@/features/catalog/model/demoImages';
 import { mapFeedCardDtoToDomain } from '@/features/discover/model/discoverMapper';
 import { trackEvent } from '@/lib/analytics';
 import { triggerLightHaptic } from '@/lib/haptics';
@@ -26,6 +30,8 @@ export interface DemoProductDetail extends FeedCardItem {
   countryCode: MarketCountry;
   affiliateUrl: string;
   galleryUrls: string[];
+  imageSource: CatalogImageSource | null;
+  gallerySources: (CatalogImageSource | null)[];
   variants: {
     id: string;
     label: string;
@@ -64,6 +70,8 @@ const REFERENCE_NOW_MS = Date.parse('2026-12-17T20:00:00Z');
 
 function mapDetailDto(dto: DemoProductDetailDto, isSaved: boolean): DemoProductDetail {
   const card = mapFeedCardDtoToDomain(dto, DEMO_FRESHNESS_TTL_MS, REFERENCE_NOW_MS);
+  const imageSource = resolveCatalogImage(dto.product_id, dto.image.url);
+  const remoteGallery = dto.gallery_urls.filter((url) => url.length > 0);
   return {
     ...card,
     saved: isSaved,
@@ -71,7 +79,12 @@ function mapDetailDto(dto: DemoProductDetailDto, isSaved: boolean): DemoProductD
     category: dto.category,
     countryCode: dto.country_code,
     affiliateUrl: dto.affiliate_url,
-    galleryUrls: dto.gallery_urls.length > 0 ? dto.gallery_urls : [dto.image.url],
+    galleryUrls: remoteGallery.length > 0 ? dto.gallery_urls : [dto.image.url],
+    imageSource,
+    gallerySources:
+      remoteGallery.length > 0
+        ? dto.gallery_urls.map((url) => (url ? { uri: url } : imageSource))
+        : [imageSource],
     variants: dto.variants.map((v) => ({
       id: v.id,
       label: v.label,
