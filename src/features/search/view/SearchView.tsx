@@ -1,11 +1,14 @@
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AvailabilityBadge } from '@/components/AvailabilityBadge';
 import { ProductVisual } from '@/components/ProductVisual';
-import type { SearchViewModel } from '@/features/search/viewmodel/useSearchViewModel';
+import {
+  PRICE_FILTER_OPTIONS,
+  type SearchViewModel,
+} from '@/features/search/viewmodel/useSearchViewModel';
 import { KeyboardAwareScrollView } from '@/lib/keyboard';
 import { opacity, radius, space, touch, type, useTheme } from '@/theme';
 
@@ -13,12 +16,20 @@ import { opacity, radius, space, touch, type, useTheme } from '@/theme';
 export function SearchView({
   query,
   categories,
+  merchants,
   selectedCategory,
+  selectedMerchant,
+  priceFilter,
   onlyAvailable,
+  hasActiveFilters,
   results,
   onChangeQuery,
   onSelectCategory,
+  onSelectMerchant,
+  onSelectPriceFilter,
   onToggleAvailable,
+  onClearFilters,
+  onSubmitSearch,
   onOpenProduct,
   onOpenVoice,
 }: SearchViewModel) {
@@ -32,7 +43,19 @@ export function SearchView({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}
       >
-        <Text style={[styles.heading, { color: theme.textHeading }]}>Search</Text>
+        <View style={styles.titleRow}>
+          <Text style={[styles.heading, { color: theme.textHeading }]}>Search</Text>
+          {hasActiveFilters ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear all filters"
+              onPress={onClearFilters}
+              style={styles.clearLink}
+            >
+              <Text style={[styles.clearLinkText, { color: theme.accentText }]}>Clear</Text>
+            </Pressable>
+          ) : null}
+        </View>
 
         <View
           style={[
@@ -53,7 +76,8 @@ export function SearchView({
             onChangeText={onChangeQuery}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            placeholder="Black bag, merino knit, kettle..."
+            onSubmitEditing={onSubmitSearch}
+            placeholder="Try: bag under 80, merino, kettle..."
             placeholderTextColor={theme.textMuted}
             returnKeyType="search"
             style={[styles.input, { color: theme.textBody }]}
@@ -63,10 +87,7 @@ export function SearchView({
             accessibilityRole="button"
             accessibilityLabel="Start voice search"
             onPress={onOpenVoice}
-            style={({ pressed }) => [
-              styles.micButton,
-              { opacity: pressed ? 0.7 : 1 },
-            ]}
+            style={({ pressed }) => [styles.micButton, { opacity: pressed ? 0.7 : 1 }]}
           >
             <SymbolView
               name={{ ios: 'mic', android: 'mic', web: 'mic' }}
@@ -76,7 +97,7 @@ export function SearchView({
           </Pressable>
         </View>
 
-        <View style={styles.chipRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ selected: onlyAvailable }}
@@ -96,6 +117,28 @@ export function SearchView({
             </Text>
           </Pressable>
 
+          {PRICE_FILTER_OPTIONS.filter((opt) => opt.key !== 'all').map((opt) => {
+            const active = priceFilter === opt.key;
+            return (
+              <Pressable
+                key={opt.key}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => onSelectPriceFilter(active ? 'all' : opt.key)}
+                style={[
+                  styles.chip,
+                  { backgroundColor: active ? theme.accentFill : theme.surface2 },
+                ]}
+              >
+                <Text
+                  style={[styles.chipText, { color: active ? theme.onAccentFill : theme.textBody }]}
+                >
+                  {active ? `✓ ${opt.label}` : opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+
           {categories.map((category) => {
             const active = selectedCategory === category;
             return (
@@ -110,17 +153,38 @@ export function SearchView({
                 ]}
               >
                 <Text
-                  style={[
-                    styles.chipText,
-                    { color: active ? theme.onAccentFill : theme.textBody },
-                  ]}
+                  style={[styles.chipText, { color: active ? theme.onAccentFill : theme.textBody }]}
                 >
                   {active ? `✓ ${category}` : category}
                 </Text>
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          {merchants.map((merchant) => {
+            const active = selectedMerchant === merchant;
+            return (
+              <Pressable
+                key={merchant}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => onSelectMerchant(active ? null : merchant)}
+                style={[
+                  styles.chip,
+                  { backgroundColor: active ? theme.accentFill : theme.surface1 },
+                ]}
+              >
+                <Text
+                  style={[styles.chipText, { color: active ? theme.onAccentFill : theme.textMuted }]}
+                >
+                  {active ? `✓ ${merchant}` : merchant}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
         {results.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.surface1 }]}>
@@ -131,8 +195,16 @@ export function SearchView({
             />
             <Text style={[styles.emptyTitle, { color: theme.textHeading }]}>No matches found</Text>
             <Text style={[styles.emptySubtitle, { color: theme.textMuted }]}>
-              Try clearing a filter or searching another category.
+              Try clearing a filter or searching another category or price range.
             </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear filters"
+              onPress={onClearFilters}
+              style={[styles.clearBtn, { backgroundColor: theme.accentFill }]}
+            >
+              <Text style={[styles.chipText, { color: theme.onAccentFill }]}>Clear filters</Text>
+            </Pressable>
           </View>
         ) : (
           <View style={styles.list}>
@@ -165,7 +237,17 @@ export function SearchView({
                     {item.title}
                   </Text>
                   <View style={styles.rowFooter}>
-                    <Text style={[styles.rowPrice, { color: theme.textHeading }]}>
+                    <Text
+                      style={[
+                        styles.rowPrice,
+                        {
+                          color:
+                            item.availability.status === 'unknown'
+                              ? theme.textMuted
+                              : theme.textHeading,
+                        },
+                      ]}
+                    >
                       {formattedPrice}
                     </Text>
                     <AvailabilityBadge status={item.availability.status} />
@@ -193,8 +275,21 @@ const styles = StyleSheet.create({
     maxWidth: 640,
     alignSelf: 'center',
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   heading: {
     ...type.display,
+  },
+  clearLink: {
+    minHeight: touch.min,
+    justifyContent: 'center',
+    paddingHorizontal: space.sm,
+  },
+  clearLinkText: {
+    ...type.label,
   },
   searchBar: {
     flexDirection: 'row',
@@ -219,7 +314,6 @@ const styles = StyleSheet.create({
   },
   chipRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: touch.gap,
   },
   chip: {
@@ -236,7 +330,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     padding: space.xl,
     alignItems: 'center',
-    gap: space.sm,
+    gap: space.md,
     marginTop: space.md,
   },
   emptyTitle: {
@@ -245,6 +339,13 @@ const styles = StyleSheet.create({
   emptySubtitle: {
     ...type.body,
     textAlign: 'center',
+  },
+  clearBtn: {
+    minHeight: touch.min,
+    paddingHorizontal: space.xl,
+    borderRadius: radius.button,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   list: {
     gap: space.md,

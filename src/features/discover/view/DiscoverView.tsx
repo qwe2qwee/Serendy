@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -19,16 +20,19 @@ import { brand, opacity, radius, space, touch, type, useTheme } from '@/theme';
 const SWIPE_UP_THRESHOLD = -90;
 
 /**
- * Pure presentational Discover Feed View (MB 5.1, DI 11.1).
- * Supports vertical swipe-up to advance alongside explicit accessible buttons.
+ * Pure presentational Discover Feed View (MB 5.1, DI 3.7, 6.1, 7.2, 11.1).
+ * Supports vertical swipe-up alongside accessible buttons and top-bar Search + Voice + Settings.
  */
 export function DiscoverView({
   uiState,
+  partnerError,
   onNextCard,
   onResetFeed,
+  onRetryFeed,
   onToggleSave,
   onOpenDetail,
   onVisitStore,
+  onOpenSearch,
   onOpenVoice,
   onOpenSettings,
 }: DiscoverViewModel) {
@@ -71,6 +75,25 @@ export function DiscoverView({
         <View style={styles.topActions}>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Search products"
+            onPress={onOpenSearch}
+            style={({ pressed }) => [
+              styles.iconButton,
+              {
+                backgroundColor: theme.surface2,
+                transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
+              },
+            ]}
+          >
+            <SymbolView
+              name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
+              size={20}
+              tintColor={theme.textBody}
+            />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Voice search"
             onPress={onOpenVoice}
             style={({ pressed }) => [
@@ -110,15 +133,47 @@ export function DiscoverView({
       </View>
 
       <View style={styles.stage}>
+        {uiState.status === 'loading' ? (
+          <View style={[styles.skeletonCard, { backgroundColor: theme.surface2 }]}>
+            <View style={[styles.skeletonBar, { backgroundColor: theme.surface3 }]} />
+          </View>
+        ) : null}
+
+        {uiState.status === 'error' ? (
+          <View style={[styles.stateCard, { backgroundColor: theme.surface1 }]}>
+            <SymbolView
+              name={{ ios: 'exclamationmark.triangle', android: 'error_outline', web: 'error_outline' }}
+              size={36}
+              tintColor={theme.danger}
+            />
+            <Text style={[styles.stateTitle, { color: theme.danger }]}>Network error</Text>
+            <Text style={[styles.stateBody, { color: theme.textBody }]}>{uiState.message}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Retry loading feed"
+              onPress={onRetryFeed}
+              style={({ pressed }) => [
+                styles.primaryButton,
+                {
+                  backgroundColor: pressed ? theme.accentFillPressed : theme.accentFill,
+                  transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
+                },
+              ]}
+            >
+              <Text style={[styles.primaryButtonText, { color: theme.onAccentFill }]}>Retry</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         {uiState.status === 'empty' ? (
-          <View style={[styles.emptyCard, { backgroundColor: theme.surface1 }]}>
+          <View style={[styles.stateCard, { backgroundColor: theme.surface1 }]}>
             <SymbolView
               name={{ ios: 'safari', android: 'explore', web: 'explore' }}
               size={36}
               tintColor={theme.textMuted}
             />
-            <Text style={[styles.emptyTitle, { color: theme.textHeading }]}>No more items</Text>
-            <Text style={[styles.emptyBody, { color: theme.textBody }]}>{uiState.message}</Text>
+            <Text style={[styles.stateTitle, { color: theme.textHeading }]}>No more items</Text>
+            <Text style={[styles.stateBody, { color: theme.textBody }]}>{uiState.message}</Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Restart demo feed"
@@ -154,7 +209,11 @@ export function DiscoverView({
                     isDemo={uiState.currentItem.isDemo}
                   />
 
-                  <View style={[styles.cardOverlay, { backgroundColor: theme.scrim }]}>
+                  <LinearGradient
+                    colors={['transparent', theme.scrim]}
+                    locations={[0, 1]}
+                    style={styles.cardOverlay}
+                  >
                     <View style={styles.cardMetaRow}>
                       <Text numberOfLines={1} style={[styles.merchantText, { color: brand.slate }]}>
                         {uiState.currentItem.brand
@@ -183,10 +242,20 @@ export function DiscoverView({
                       </Text>
                       <AvailabilityBadge status={uiState.currentItem.availability.status} onImage />
                     </View>
-                  </View>
+                  </LinearGradient>
                 </Pressable>
               </Animated.View>
             </GestureDetector>
+
+            {uiState.showSwipeHint ? (
+              <Text style={[styles.hintText, { color: theme.textMuted }]}>
+                Swipe up or tap Next for the next product · Tap card for details
+              </Text>
+            ) : null}
+
+            {partnerError ? (
+              <Text style={[styles.errorNotice, { color: theme.danger }]}>{partnerError}</Text>
+            ) : null}
 
             <View style={styles.actionBar}>
               <Pressable
@@ -323,10 +392,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingBottom: space.md,
   },
+  skeletonCard: {
+    width: '100%',
+    maxWidth: 440,
+    aspectRatio: 4 / 5,
+    borderRadius: radius.card,
+    justifyContent: 'flex-end',
+    padding: space.lg,
+  },
+  skeletonBar: {
+    height: 56,
+    borderRadius: radius.button,
+  },
   feedContent: {
     width: '100%',
     maxWidth: 440,
-    gap: space.md,
+    gap: space.sm,
   },
   cardShell: {
     width: '100%',
@@ -341,6 +422,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     start: 0,
     end: 0,
+    minHeight: '45%',
+    justifyContent: 'flex-end',
     padding: space.lg,
     gap: space.xs,
   },
@@ -370,10 +453,19 @@ const styles = StyleSheet.create({
   priceText: {
     ...type.price,
   },
+  hintText: {
+    ...type.caption,
+    textAlign: 'center',
+  },
+  errorNotice: {
+    ...type.caption,
+    textAlign: 'center',
+  },
   actionBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: touch.gap,
+    marginTop: space.xs,
   },
   secondaryButton: {
     minHeight: touch.min,
@@ -409,7 +501,7 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     ...type.label,
   },
-  emptyCard: {
+  stateCard: {
     width: '100%',
     maxWidth: 420,
     borderRadius: radius.card,
@@ -417,10 +509,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.md,
   },
-  emptyTitle: {
+  stateTitle: {
     ...type.title,
   },
-  emptyBody: {
+  stateBody: {
     ...type.body,
     textAlign: 'center',
   },

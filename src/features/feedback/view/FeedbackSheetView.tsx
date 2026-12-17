@@ -15,6 +15,8 @@ const CATEGORIES: { key: FeedbackCategory; label: string }[] = [
 export function FeedbackSheetView({
   category,
   message,
+  sourceScreen,
+  appVersion,
   submitted,
   onSelectCategory,
   onChangeMessage,
@@ -43,6 +45,10 @@ export function FeedbackSheetView({
           />
         </Pressable>
       </View>
+
+      <Text style={[styles.metaCaption, { color: theme.textMuted }]}>
+        Screen: {sourceScreen} · Version {appVersion}
+      </Text>
 
       {submitted ? (
         <View style={styles.submittedBox}>
@@ -137,6 +143,9 @@ const styles = StyleSheet.create({
   },
   title: {
     ...type.title,
+  },
+  metaCaption: {
+    ...type.caption,
   },
   closeBtn: {
     width: touch.min,

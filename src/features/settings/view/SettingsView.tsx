@@ -5,12 +5,22 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SettingsViewModel } from '@/features/settings/viewmodel/useSettingsViewModel';
 import { opacity, radius, space, touch, type, useTheme } from '@/theme';
 
-/** Presentational Settings & Privacy screen (DI 11). */
+/** Presentational Settings, Localization, Identity, Privacy & Demo Analytics screen (DI 11). */
 export function SettingsView({
   themeMode,
   resolvedScheme,
   themeOptions,
+  market,
+  markets,
+  session,
+  appVersion,
+  recordedEvents,
   onSelectThemeMode,
+  onSelectMarket,
+  onToggleNotifications,
+  onConfirmAge,
+  onUpgradeDemoAccount,
+  onDeleteDemoAccount,
   onOpenFeedback,
   onBack,
 }: SettingsViewModel) {
@@ -77,11 +87,134 @@ export function SettingsView({
 
         <View style={[styles.card, { backgroundColor: theme.surface1 }]}>
           <Text style={[styles.sectionTitle, { color: theme.textHeading }]}>
-            Market & Currency (Demo)
+            Market & Currency (MB 5.12)
+          </Text>
+          <Text style={[styles.caption, { color: theme.textMuted }]}>
+            Selected: {market.label} · Locale {market.locale}
+          </Text>
+
+          <View style={styles.chipRow}>
+            {markets.map((m) => {
+              const active = m.countryCode === market.countryCode;
+              return (
+                <Pressable
+                  key={m.countryCode}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => onSelectMarket(m.countryCode)}
+                  style={[
+                    styles.chip,
+                    { backgroundColor: active ? theme.accentFill : theme.surface2 },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: active ? theme.onAccentFill : theme.textBody },
+                    ]}
+                  >
+                    {active ? `✓ ${m.label}` : m.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={[styles.card, { backgroundColor: theme.surface1 }]}>
+          <Text style={[styles.sectionTitle, { color: theme.textHeading }]}>
+            Identity, Age & Notifications (MB 5.9, 5.14)
           </Text>
           <Text style={[styles.body, { color: theme.textBody }]}>
-            EU Preview · Prices formatted per offer currency (EUR / CHF).
+            Session: {session.isAnonymous ? 'Anonymous guest (authenticated role)' : 'Permanent account'}
           </Text>
+          <Text style={[styles.caption, { color: theme.textMuted }]}>
+            Age check: {session.ageConfirmed ? 'Confirmed' : 'Pending'} · App v{appVersion}
+          </Text>
+
+          <View style={styles.chipRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: session.notificationsEnabled }}
+              onPress={onToggleNotifications}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: session.notificationsEnabled
+                    ? theme.accentFill
+                    : theme.surface2,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  {
+                    color: session.notificationsEnabled
+                      ? theme.onAccentFill
+                      : theme.textBody,
+                  },
+                ]}
+              >
+                {session.notificationsEnabled ? '✓ Push alerts On' : 'Push alerts Off'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: session.ageConfirmed }}
+              onPress={onConfirmAge}
+              style={[
+                styles.chip,
+                { backgroundColor: session.ageConfirmed ? theme.accentFill : theme.surface2 },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  { color: session.ageConfirmed ? theme.onAccentFill : theme.textBody },
+                ]}
+              >
+                {session.ageConfirmed ? '✓ Age confirmed' : 'Confirm age gate'}
+              </Text>
+            </Pressable>
+
+            {session.isAnonymous ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onUpgradeDemoAccount}
+                style={[styles.chip, { backgroundColor: theme.surface2 }]}
+              >
+                <Text style={[styles.chipText, { color: theme.textBody }]}>
+                  Upgrade account (Demo)
+                </Text>
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={onDeleteDemoAccount}
+              style={[styles.chip, { backgroundColor: theme.surface2 }]}
+            >
+              <Text style={[styles.chipText, { color: theme.danger }]}>
+                Delete account & data (Demo)
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={[styles.card, { backgroundColor: theme.surface1 }]}>
+          <Text style={[styles.sectionTitle, { color: theme.textHeading }]}>
+            Session Analytics Log ({recordedEvents.length})
+          </Text>
+          <Text style={[styles.caption, { color: theme.textMuted }]}>
+            Validates MB 10.1 event tracking before Supabase ingest_events_v1.
+          </Text>
+          {recordedEvents.slice(0, 6).map((evt) => (
+            <Text key={evt.id} numberOfLines={1} style={[styles.eventLine, { color: theme.textBody }]}>
+              • {evt.event_type} ({JSON.stringify(evt.metadata)})
+            </Text>
+          ))}
         </View>
 
         <Pressable
@@ -147,6 +280,9 @@ const styles = StyleSheet.create({
   },
   body: {
     ...type.body,
+  },
+  eventLine: {
+    ...type.caption,
   },
   chipRow: {
     flexDirection: 'row',

@@ -1,11 +1,27 @@
 import type { FeedCardDto } from '@/features/discover/model/discoverMapper';
 import type { AvailabilityStatus } from '@/types/product';
 
+export type MarketCountry = 'FR' | 'BE' | 'CH';
+
+export interface MarketOption {
+  countryCode: MarketCountry;
+  label: string;
+  currencyCode: 'EUR' | 'CHF';
+  locale: string;
+}
+
+export const SUPPORTED_MARKETS: MarketOption[] = [
+  { countryCode: 'FR', label: 'France (EUR)', currencyCode: 'EUR', locale: 'fr-FR' },
+  { countryCode: 'BE', label: 'Belgium (EUR)', currencyCode: 'EUR', locale: 'fr-BE' },
+  { countryCode: 'CH', label: 'Switzerland (CHF)', currencyCode: 'CHF', locale: 'de-CH' },
+];
+
 export interface DemoProductDetailDto extends FeedCardDto {
   description: string;
   category: string;
-  country_code: string;
+  country_code: MarketCountry;
   affiliate_url: string;
+  gallery_urls: string[];
   variants: {
     id: string;
     label: string;
@@ -19,7 +35,8 @@ const STALE_ISO = '2026-12-15T10:00:00Z';
 
 /**
  * Clearly-labeled demo catalog dataset (MB Section 6.1 & 8) used prior to Supabase integration.
- * Prices, currencies, and availability timestamps obey Backend Blueprint 6.3 contracts.
+ * Includes fresh available offers, a stale offer (unknown after freshness_ttl), and an unavailable offer
+ * so every UI honesty rule can be verified end-to-end.
  */
 export const DEMO_CATALOG: DemoProductDetailDto[] = [
   {
@@ -33,6 +50,7 @@ export const DEMO_CATALOG: DemoProductDetailDto[] = [
     country_code: 'FR',
     affiliate_url: 'https://serendy.ai',
     image: { url: '', width: 800, height: 1000 },
+    gallery_urls: ['', '', ''],
     price: { amount: '79.00', currency: 'EUR' },
     merchant: { id: 'demo-m-1', name: 'Maison Studio Paris' },
     availability: { status: 'available', checked_at: NOW_ISO },
@@ -54,6 +72,7 @@ export const DEMO_CATALOG: DemoProductDetailDto[] = [
     country_code: 'BE',
     affiliate_url: 'https://serendy.ai',
     image: { url: '', width: 800, height: 1000 },
+    gallery_urls: ['', ''],
     price: { amount: '115.00', currency: 'EUR' },
     merchant: { id: 'demo-m-2', name: 'Antwerp Essentials' },
     availability: { status: 'available', checked_at: NOW_ISO },
@@ -76,6 +95,7 @@ export const DEMO_CATALOG: DemoProductDetailDto[] = [
     country_code: 'CH',
     affiliate_url: 'https://serendy.ai',
     image: { url: '', width: 800, height: 1000 },
+    gallery_urls: ['', '', ''],
     price: { amount: '64.50', currency: 'CHF' },
     merchant: { id: 'demo-m-3', name: 'Zurich Living' },
     availability: { status: 'available', checked_at: NOW_ISO },
@@ -94,6 +114,7 @@ export const DEMO_CATALOG: DemoProductDetailDto[] = [
     country_code: 'FR',
     affiliate_url: 'https://serendy.ai',
     image: { url: '', width: 800, height: 1000 },
+    gallery_urls: [''],
     price: { amount: '139.00', currency: 'EUR' },
     merchant: { id: 'demo-m-4', name: 'Optique Lyon' },
     // Intentionally stale timestamp to test freshness_ttl -> 'unknown' honesty rule
@@ -113,6 +134,7 @@ export const DEMO_CATALOG: DemoProductDetailDto[] = [
     country_code: 'CH',
     affiliate_url: 'https://serendy.ai',
     image: { url: '', width: 800, height: 1000 },
+    gallery_urls: ['', ''],
     price: { amount: '148.00', currency: 'CHF' },
     merchant: { id: 'demo-m-5', name: 'Geneva Sport' },
     availability: { status: 'unavailable', checked_at: NOW_ISO },
@@ -121,6 +143,25 @@ export const DEMO_CATALOG: DemoProductDetailDto[] = [
       { id: 'v5-41', label: 'EU 41', availability_status: 'unavailable' },
       { id: 'v5-42', label: 'EU 42', availability_status: 'unavailable' },
     ],
+    is_demo: true,
+  },
+  {
+    product_id: 'demo-prod-6',
+    offer_id: 'demo-offer-6',
+    title: 'Canvas Weekender Tote',
+    brand: 'Atelier Nord',
+    category: 'Bags',
+    description:
+      'Heavyweight waxed organic cotton tote with reinforced leather handles and interior sleeve.',
+    country_code: 'FR',
+    affiliate_url: 'https://serendy.ai',
+    image: { url: '', width: 800, height: 1000 },
+    gallery_urls: ['', ''],
+    price: { amount: '92.00', currency: 'EUR' },
+    merchant: { id: 'demo-m-1', name: 'Maison Studio Paris' },
+    availability: { status: 'available', checked_at: NOW_ISO },
+    saved: false,
+    variants: [],
     is_demo: true,
   },
 ];

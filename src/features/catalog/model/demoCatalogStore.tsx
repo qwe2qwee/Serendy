@@ -10,16 +10,22 @@ import {
 import {
   DEMO_CATALOG,
   DEMO_FRESHNESS_TTL_MS,
+  SUPPORTED_MARKETS,
   type DemoProductDetailDto,
+  type MarketCountry,
+  type MarketOption,
 } from '@/features/catalog/model/demoCatalog';
 import { mapFeedCardDtoToDomain } from '@/features/discover/model/discoverMapper';
+import { trackEvent } from '@/lib/analytics';
+import { triggerLightHaptic } from '@/lib/haptics';
 import type { AvailabilityStatus, FeedCardItem } from '@/types/product';
 
 export interface DemoProductDetail extends FeedCardItem {
   description: string;
   category: string;
-  countryCode: string;
+  countryCode: MarketCountry;
   affiliateUrl: string;
+  galleryUrls: string[];
   variants: {
     id: string;
     label: string;
@@ -28,12 +34,28 @@ export interface DemoProductDetail extends FeedCardItem {
   isDemo: true;
 }
 
+export interface DemoSessionState {
+  isAnonymous: boolean;
+  ageConfirmed: boolean;
+  notificationsEnabled: boolean;
+  onboardingHintSeen: boolean;
+}
+
 interface DemoCatalogContextValue {
   items: DemoProductDetail[];
+  feedItems: DemoProductDetail[];
   savedIds: Set<string>;
+  market: MarketOption;
+  session: DemoSessionState;
+  setMarketCountry: (country: MarketCountry) => void;
   toggleSave: (productId: string) => boolean;
   setSaved: (productId: string, saved: boolean) => void;
   getById: (productId: string) => DemoProductDetail | undefined;
+  markOnboardingHintSeen: () => void;
+  toggleNotifications: () => void;
+  confirmAge: () => void;
+  upgradeDemoAccount: () => void;
+  resetDemoAccount: () => void;
 }
 
 const DemoCatalogContext = createContext<DemoCatalogContextValue | null>(null);
@@ -49,6 +71,7 @@ function mapDetailDto(dto: DemoProductDetailDto, isSaved: boolean): DemoProductD
     category: dto.category,
     countryCode: dto.country_code,
     affiliateUrl: dto.affiliate_url,
+    galleryUrls: dto.gallery_urls.length > 0 ? dto.gallery_urls : [dto.image.url],
     variants: dto.variants.map((v) => ({
       id: v.id,
       label: v.label,
@@ -59,12 +82,25 @@ function mapDetailDto(dto: DemoProductDetailDto, isSaved: boolean): DemoProductD
 }
 
 /**
- * In-memory demo catalog provider (Model layer) backing Discover, Search, Saved,
- * Assistant, and Product Detail until Supabase *_v1 RPCs are connected.
+ * In-memory demo catalog + session provider (Model layer) backing all screens
+ * until Supabase Auth, RLS, and *_v1 RPCs are connected.
  */
 export function DemoCatalogProvider({ children }: { children: ReactNode }) {
   const [savedIds, setSavedIds] = useState<Set<string>>(
     () => new Set(DEMO_CATALOG.filter((p) => p.saved).map((p) => p.product_id)),
+  );
+  const [marketCountry, setMarketCountry] = useState<MarketCountry>('FR');
+  const [session, setSession] = useState<DemoSessionState>({
+    isAnonymous: true,
+    ageConfirmed: false,
+    notificationsEnabled: false,
+    onboardingHintSeen: false,
+  });
+
+  const market = useMemo(
+    () =>
+      SUPPORTED_MARKETS.find((m) => m.countryCode === marketCountry) ?? SUPPORTED_MARKETS[0],
+    [marketCountry],
   );
 
   const items = useMemo(
@@ -72,21 +108,11 @@ export function DemoCatalogProvider({ children }: { children: ReactNode }) {
     [savedIds],
   );
 
-  const toggleSave = useCallback((productId: string) => {
-    let nextSaved = false;
-    setSavedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(productId)) {
-        next.delete(productId);
-        nextSaved = false;
-      } else {
-        next.add(productId);
-        nextSaved = true;
-      }
-      return next;
-    });
-    return nextSaved;
-  }, []);
+  // MB 5.1 & BB 7.3: Discover Feed only displays fresh, verified 'available' offers
+  const feedItems = useMemo(
+    () => items.filter((item) => item.availability.status === 'available'),
+    [items],
+  );
 
   const setSaved = useCallback((productId: string, saved: boolean) => {
     setSavedIds((prev) => {
@@ -98,16 +124,92 @@ export function DemoCatalogProvider({ children }: { children: ReactNode }) {
       }
       return next;
     });
+    if (saved) {
+      trackEvent('product_saved', { product_id: productId });
+    }
+    void triggerLightHaptic();
   }, []);
+
+  const toggleSave = useCallback(
+    (productId: string) => {
+      const currentlySaved = savedIds.has(productId);
+      const nextSaved = !currentlySaved;
+      setSaved(productId, nextSaved);
+      return nextSaved;
+    },
+    [savedIds, setSaved],
+  );
 
   const getById = useCallback(
     (productId: string) => items.find((item) => item.productId === productId),
     [items],
   );
 
+  const markOnboardingHintSeen = useCallback(() => {
+    setSession((prev) => {
+      if (prev.onboardingHintSeen) return prev;
+      trackEvent('onboarding_completed', { session_id: 'demo' });
+      return { ...prev, onboardingHintSeen: true };
+    });
+  }, []);
+
+  const toggleNotifications = useCallback(() => {
+    setSession((prev) => ({
+      ...prev,
+      notificationsEnabled: !prev.notificationsEnabled,
+    }));
+  }, []);
+
+  const confirmAge = useCallback(() => {
+    setSession((prev) => ({ ...prev, ageConfirmed: true }));
+  }, []);
+
+  const upgradeDemoAccount = useCallback(() => {
+    setSession((prev) => ({ ...prev, isAnonymous: false }));
+  }, []);
+
+  const resetDemoAccount = useCallback(() => {
+    setSavedIds(new Set());
+    setSession({
+      isAnonymous: true,
+      ageConfirmed: false,
+      notificationsEnabled: false,
+      onboardingHintSeen: false,
+    });
+  }, []);
+
   const value = useMemo<DemoCatalogContextValue>(
-    () => ({ items, savedIds, toggleSave, setSaved, getById }),
-    [items, savedIds, toggleSave, setSaved, getById],
+    () => ({
+      items,
+      feedItems,
+      savedIds,
+      market,
+      session,
+      setMarketCountry,
+      toggleSave,
+      setSaved,
+      getById,
+      markOnboardingHintSeen,
+      toggleNotifications,
+      confirmAge,
+      upgradeDemoAccount,
+      resetDemoAccount,
+    }),
+    [
+      items,
+      feedItems,
+      savedIds,
+      market,
+      session,
+      toggleSave,
+      setSaved,
+      getById,
+      markOnboardingHintSeen,
+      toggleNotifications,
+      confirmAge,
+      upgradeDemoAccount,
+      resetDemoAccount,
+    ],
   );
 
   return <DemoCatalogContext.Provider value={value}>{children}</DemoCatalogContext.Provider>;

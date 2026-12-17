@@ -50,7 +50,7 @@ export function AssistantView({
                       showsHorizontalScrollIndicator={false}
                       contentContainerStyle={styles.miniRow}
                     >
-                      {msg.products.map(({ item, formattedPrice }) => (
+                      {msg.products.map(({ item, formattedPrice, reason }) => (
                         <Pressable
                           key={item.productId}
                           accessibilityRole="button"
@@ -76,6 +76,9 @@ export function AssistantView({
                           </Text>
                           <Text style={[styles.miniPrice, { color: theme.textBody }]}>
                             {formattedPrice}
+                          </Text>
+                          <Text numberOfLines={2} style={[styles.miniReason, { color: theme.textMuted }]}>
+                            {reason}
                           </Text>
                         </Pressable>
                       ))}
@@ -197,7 +200,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.xs,
   },
   miniCard: {
-    width: 156,
+    width: 172,
     borderRadius: radius.button,
     padding: space.sm,
     gap: space.xs,
@@ -212,6 +215,9 @@ const styles = StyleSheet.create({
     ...type.price,
     fontSize: 15,
     lineHeight: 20,
+  },
+  miniReason: {
+    ...type.caption,
   },
   composerWrap: {
     borderTopWidth: StyleSheet.hairlineWidth,

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useDemoCatalog, type DemoProductDetail } from '@/features/catalog/model/demoCatalogStore';
 import { formatMoney } from '@/lib/localization';
@@ -18,11 +18,23 @@ export interface SavedViewModel {
   onGoToDiscover: () => void;
 }
 
-/** ViewModel for Saved Items (MB 5.8, DI 6.8). */
+const SNACKBAR_TIMEOUT_MS = 4000;
+
+/** ViewModel for Saved Items (MB 5.8, DI 6.8) with auto-dismiss undo snackbar. */
 export function useSavedViewModel(): SavedViewModel {
   const router = useRouter();
-  const { items, setSaved } = useDemoCatalog();
+  const { items, market, setSaved } = useDemoCatalog();
   const [undoTarget, setUndoTarget] = useState<{ id: string; title: string } | null>(null);
+
+  useEffect(() => {
+    if (!undoTarget) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setUndoTarget(null);
+    }, SNACKBAR_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [undoTarget]);
 
   const cards = useMemo<SavedProductCard[]>(
     () =>
@@ -30,9 +42,9 @@ export function useSavedViewModel(): SavedViewModel {
         .filter((item) => item.saved)
         .map((item) => ({
           item,
-          formattedPrice: formatMoney(item.price),
+          formattedPrice: formatMoney(item.price, market.locale),
         })),
-    [items],
+    [items, market.locale],
   );
 
   const onRemoveSaved = useCallback(

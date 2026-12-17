@@ -1,11 +1,15 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 
+import { getAppVersion, trackEvent } from '@/lib/analytics';
+
 export type FeedbackCategory = 'bug' | 'ux' | 'catalog';
 
 export interface FeedbackViewModel {
   category: FeedbackCategory;
   message: string;
+  sourceScreen: string;
+  appVersion: string;
   submitted: boolean;
   onSelectCategory: (category: FeedbackCategory) => void;
   onChangeMessage: (text: string) => void;
@@ -14,7 +18,7 @@ export interface FeedbackViewModel {
 }
 
 /** ViewModel for In-App Beta Feedback FormSheet (MB 5.13). */
-export function useFeedbackViewModel(): FeedbackViewModel {
+export function useFeedbackViewModel(sourceScreen?: string): FeedbackViewModel {
   const router = useRouter();
   const [category, setCategory] = useState<FeedbackCategory>('bug');
   const [message, setMessage] = useState('');
@@ -24,8 +28,9 @@ export function useFeedbackViewModel(): FeedbackViewModel {
     if (!message.trim()) {
       return;
     }
+    trackEvent('feedback_submitted', { category });
     setSubmitted(true);
-  }, [message]);
+  }, [category, message]);
 
   const onClose = useCallback(() => {
     if (router.canGoBack()) {
@@ -38,6 +43,8 @@ export function useFeedbackViewModel(): FeedbackViewModel {
   return {
     category,
     message,
+    sourceScreen: sourceScreen ?? 'app',
+    appVersion: getAppVersion(),
     submitted,
     onSelectCategory: setCategory,
     onChangeMessage: setMessage,
