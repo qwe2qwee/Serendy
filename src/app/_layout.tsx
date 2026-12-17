@@ -2,17 +2,18 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { StyleSheet, useColorScheme } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { useTheme } from '@/theme/tokens';
+import { AppThemeProvider, useTheme, useThemeController } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({ duration: 300, fade: true });
 
-export default function RootLayout() {
+function RootNavigator() {
   const theme = useTheme();
-  const colorScheme = useColorScheme();
+  const { resolvedScheme } = useThemeController();
 
   useEffect(() => {
     SplashScreen.hideAsync();
@@ -20,16 +21,24 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={[styles.root, { backgroundColor: theme.bg }]}>
-      <SafeAreaProvider>
-        <StatusBar style={colorScheme === 'light' ? 'dark' : 'light'} />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: theme.bg },
-          }}
-        />
-      </SafeAreaProvider>
+      <StatusBar style={resolvedScheme === 'light' ? 'dark' : 'light'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.bg },
+        }}
+      />
     </GestureHandlerRootView>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <AppThemeProvider>
+        <RootNavigator />
+      </AppThemeProvider>
+    </SafeAreaProvider>
   );
 }
 

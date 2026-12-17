@@ -1,6 +1,6 @@
 # Serendy — Agent Guide
 
-This is **Serendy**, an Expo (SDK 58) / React Native (`0.88`) mobile-first product discovery app backed by Supabase (EU). Prioritize mobile-first patterns, 60fps feed performance, strict security, and cross-platform compatibility.
+This is **Serendy**, an Expo (SDK 58) / React Native (`0.88`) mobile-first product discovery app backed by Supabase (EU), structured using **MVVM (Model – View – ViewModel)**. Prioritize mobile-first patterns, 60fps feed performance, strict security, and cross-platform compatibility.
 
 ## Expo has changed — do not trust your training data
 
@@ -18,22 +18,26 @@ npx expo start               # start the dev server
 npx expo lint                # lint
 npx tsc --noEmit            # typecheck (strict mode)
 npx expo-doctor              # diagnose dependency and config issues
+npx expo config --type introspect # inspect resolved native config & theme plugins
 npx expo install --fix      # fix incompatible package versions
 ```
 
 Run `npx expo lint` and `npx tsc --noEmit` before declaring any task done.
 
-## Architecture & Project Structure
+## Architecture & MVVM Flow (`@/*` → `./src/*`)
 
-- **Routing:** Use **Expo Router** (`src/app/`). Every file in `src/app/` is a route/screen; `_layout.tsx` defines navigators. Keep all non-route code outside `src/app/`.
-- **Source layout (`@/*` → `./src/*`):**
-  - `src/app/` — screens and layouts only
-  - `src/features/` — feature modules (`discover`, `product`, `saved`, `search`, `settings`)
-  - `src/components/` — reusable UI components
-  - `src/theme/` — design tokens (`tokens.ts`)
-  - `src/lib/` — Supabase client, config, analytics, localization helpers
-  - `src/types/` — shared TypeScript types aligned with backend `*_v1` contracts
-- **Reference Docs (`Docs/`):** Treat these as the source of truth before implementing features (do not duplicate their contents here):
+Follow strict **MVVM** separation with **Expo Router** (`src/app/`):
+
+- **`src/app/` (Route Adapters only):** Thin Expo Router screens (`useLocalSearchParams`, navigator layouts in `_layout.tsx`). Zero business logic, zero direct Supabase calls, zero inline state machines.
+- **`src/features/<feature>/` (MVVM Feature Modules — `discover`, `product`, `saved`, `search`, `settings`):**
+  - `model/` — DTOs, domain types, mappers (e.g. `freshness_ttl` checks), and repositories calling Supabase `*_v1` RPCs.
+  - `viewmodel/` — Custom hooks (`use<Feature>ViewModel.ts`) managing UI state unions (`loading | ready | empty | error | unavailable`), optimistic updates, cursor pagination, and command callbacks. **No JSX or StyleSheet here.**
+  - `view/` — Pure presentational screens/components (`*View.tsx`) receiving ViewModel state + actions via props and consuming `@/theme` tokens only.
+- **`src/components/`:** Shared atomic presentational components (`useTheme()` only).
+- **`src/theme/`:** `tokens.ts` (palette, spacing, radii, typography, `toNavigationTheme`) + `ThemeProvider.tsx` (`AppThemeProvider`, `useTheme`, `useThemeController`) synced with React Navigation & `expo-system-ui`.
+- **`src/lib/`:** Supabase client, `app_config`, analytics batching, and localization (`Intl.NumberFormat`).
+- **`src/types/`:** Shared TypeScript contracts aligned with backend `*_v1` payloads.
+- **Reference Docs (`Docs/`):** Source of truth before building features (do not duplicate their contents here):
   - Product scope & UX: `Docs/Serendy_MVP_Product_Blueprint_AR_v1.3.md`
   - Backend contract, schema & RLS: `Docs/Serendy_Backend_Blueprint_AR.md`
   - Visual identity & tokens: `Docs/Serendy_Design_Identity_AR_v1_0.md`
@@ -46,12 +50,13 @@ Run `npx expo lint` and `npx tsc --noEmit` before declaring any task done.
 - **Anonymous auth & RLS:** Anonymous users have role `authenticated`. Always refresh the session immediately after linking an anonymous user to a permanent identity (prevents `42501`), and include explicit `user_id` filters on private table queries.
 - **Backend logic stays in Postgres/Edge:** Feed ranking, filtering, deduplication, and search live in `*_v1` RPCs (`get_feed_v1`, `get_product_v1`, `search_products_v1`, `ingest_events_v1`). LLM assistant returns structured JSON filters only; results come from Postgres.
 
-## UI, Performance & Accessibility Rules
+## UI, Colors, Performance & Accessibility Rules
 
-- **Theme tokens only:** Use `useTheme()` and constants from `src/theme/tokens.ts`. Never hardcode raw HEX values in components.
-- **Dark-first + Lime discipline:** Default dark (`#000000`). Use Lime (`#C8FF3D`) for **one** primary CTA/active signal per screen. NEVER use Lime as text, icon, or border on White (`#FFFFFF`) or Light Slate (`#E2E8F0`).
+- **Theme tokens only:** Import `useTheme()` / `useThemeController()` from `@/theme`. Never call raw `useColorScheme()` in UI components or hardcode raw HEX values outside `src/theme/tokens.ts`.
+- **Dark-first + Lime discipline:** Default dark (`#000000`). Use Lime (`#C8FF3D`) for **one** primary CTA/active signal per screen. NEVER use Lime as text, icon, or border on White (`#FFFFFF`) or Light Slate (`#E2E8F0`); in light mode, active fills invert to Black (`#000000`) with Lime (`#C8FF3D`) content.
+- **App Icons & Splash:** Expo requires square `.png` assets (`1024x1024` for `icon.png`); keep splash dark (`#000000`) so the `#C8FF3D` emblem never sits on white.
 - **Feed performance:** Use `expo-image` with reserved dimensions (`width`/`height`), prefetch upcoming cards, Reanimated for 60fps gestures, and keyset/cursor pagination.
-- **Accessibility & RTL-ready:** Every swipe gesture must have a visible button alternative (`>= 48x48` dp / `44x44` pt touch target). Use logical layout properties (`marginStart`, `paddingEnd`, `start`, `end`) instead of `left`/`right`.
+- **Accessibility & RTL-ready:** Never use color alone to convey state (pair with icon/label). Every swipe gesture must have a visible button alternative (`>= 48x48` dp / `44x44` pt touch target, `>= 8` gap). Use logical layout properties (`marginStart`, `paddingEnd`, `start`, `end`) instead of `left`/`right`.
 
 ## Boundaries
 
