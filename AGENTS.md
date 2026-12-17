@@ -29,7 +29,9 @@ Run `npx expo lint` and `npx tsc --noEmit` before declaring any task done.
 Follow strict **MVVM** separation with **Expo Router** (`src/app/`):
 
 - **`src/app/` (Route Adapters only):** Thin Expo Router screens (`useLocalSearchParams`, navigator layouts in `_layout.tsx`). Zero business logic, zero direct Supabase calls, zero inline state machines.
-- **`src/features/<feature>/` (MVVM Feature Modules — `discover`, `product`, `saved`, `search`, `settings`):**
+  - Root Stack (`src/app/_layout.tsx`): wraps `(tabs)`, `product/[id]`, `settings`, `voice` (`formSheet`), `feedback` (`formSheet`), and `+not-found`. Keep detail and modal/sheet routes outside `(tabs)` so Back always returns to the source tab.
+  - Custom Tabs (`src/app/(tabs)/_layout.tsx`): uses `expo-router/ui` (`Tabs`, `TabSlot`, `TabList asChild`, `TabTrigger asChild`) with `SerendyTabBar` & `SerendyTabButton` (`expo-symbols` `SymbolView` + `DI 6.4` active pill + keyboard auto-hide).
+- **`src/features/<feature>/` (MVVM Feature Modules — `catalog`, `discover`, `product`, `saved`, `search`, `assistant`, `settings`, `voice`, `feedback`):**
   - `model/` — DTOs, domain types, mappers (e.g. `freshness_ttl` checks), and repositories calling Supabase `*_v1` RPCs.
   - `viewmodel/` — Custom hooks (`use<Feature>ViewModel.ts`) managing UI state unions (`loading | ready | empty | error | unavailable`), optimistic updates, cursor pagination, and command callbacks. **No JSX or StyleSheet here.**
   - `view/` — Pure presentational screens/components (`*View.tsx`) receiving ViewModel state + actions via props and consuming `@/theme` tokens only.
@@ -55,7 +57,7 @@ Follow strict **MVVM** separation with **Expo Router** (`src/app/`):
 - **Theme tokens only:** Import `useTheme()` / `useThemeController()` from `@/theme`. Never call raw `useColorScheme()` in UI components or hardcode raw HEX values outside `src/theme/tokens.ts`.
 - **Dark-first + Lime discipline:** Default dark (`#000000`). Use Lime (`#C8FF3D`) for **one** primary CTA/active signal per screen. NEVER use Lime as text, icon, or border on White (`#FFFFFF`) or Light Slate (`#E2E8F0`); in light mode, active fills invert to Black (`#000000`) with Lime (`#C8FF3D`) content.
 - **App Icons & Splash:** Expo requires square `.png` assets (`1024x1024` for `icon.png`); keep splash dark (`#000000`) so the `#C8FF3D` emblem never sits on white.
-- **Keyboard handling:** Keep `android.softwareKeyboardLayoutMode: "resize"` in `app.json` (Android edge-to-edge). Wrap root in `AppKeyboardProvider` and use `@/lib/keyboard` (`KeyboardAwareScrollView`, `KeyboardAvoidingView`, `KeyboardChatScrollView`, `KeyboardToolbar`, `useKeyboardHandler`); set `tabBarHideOnKeyboard: true` on tab navigators.
+- **Keyboard handling:** Keep `android.softwareKeyboardLayoutMode: "resize"` in `app.json` (Android edge-to-edge). Wrap root in `AppKeyboardProvider` and use `@/lib/keyboard` (`KeyboardAwareScrollView`, `KeyboardAvoidingView`, `KeyboardChatScrollView`, `KeyboardToolbar`, `useKeyboardHandler`); hide bottom tab bar (`SerendyTabBar`) when keyboard opens.
 - **View purity & assets:** Views import static assets via `@/assets/*` and render only from ViewModel props/state; handle route errors via `ErrorBoundary` and `+not-found.tsx`.
 - **Feed performance:** Use `expo-image` with reserved dimensions (`width`/`height`), prefetch upcoming cards, Reanimated for 60fps gestures, and keyset/cursor pagination.
 - **Accessibility & RTL-ready:** Never use color alone to convey state (pair with icon/label). Every swipe gesture must have a visible button alternative (`>= 48x48` dp / `44x44` pt touch target, `>= 8` gap). Use logical layout properties (`marginStart`, `paddingEnd`, `start`, `end`) instead of `left`/`right`.

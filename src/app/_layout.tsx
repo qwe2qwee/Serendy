@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppErrorFallbackView } from '@/components/AppErrorFallbackView';
+import { DemoCatalogProvider } from '@/features/catalog/model/demoCatalogStore';
 import { AppKeyboardProvider } from '@/lib/keyboard';
 import { AppThemeProvider, useTheme, useThemeController } from '@/theme';
 
@@ -40,7 +41,29 @@ function RootNavigator() {
           headerShown: false,
           contentStyle: { backgroundColor: theme.bg },
         }}
-      />
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="product/[id]" />
+        <Stack.Screen name="settings" />
+        <Stack.Screen
+          name="voice"
+          options={{
+            presentation: 'formSheet',
+            sheetGrabberVisible: true,
+            sheetAllowedDetents: [0.5, 0.75],
+            contentStyle: { backgroundColor: theme.surface1 },
+          }}
+        />
+        <Stack.Screen
+          name="feedback"
+          options={{
+            presentation: 'formSheet',
+            sheetGrabberVisible: true,
+            sheetAllowedDetents: [0.65],
+            contentStyle: { backgroundColor: theme.surface1 },
+          }}
+        />
+      </Stack>
     </GestureHandlerRootView>
   );
 }
@@ -50,7 +73,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AppThemeProvider>
         <AppKeyboardProvider>
-          <RootNavigator />
+          <DemoCatalogProvider>
+            <RootNavigator />
+          </DemoCatalogProvider>
         </AppKeyboardProvider>
       </AppThemeProvider>
     </SafeAreaProvider>
