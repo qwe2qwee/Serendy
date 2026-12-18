@@ -91,7 +91,7 @@ export default function TabsLayout() {
           <SerendyTabBar placement="top">{triggers}</SerendyTabBar>
         </TabList>
       ) : null}
-      <TabSlot />
+      <TabSlot style={styles.slot} />
       {isWideWeb ? null : (
         <TabList asChild>
           <SerendyTabBar placement="bottom">{triggers}</SerendyTabBar>
@@ -104,6 +104,15 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  /**
+   * A screen must never push the tab bar off screen on short phones. `flex: 1` claims the
+   * space left by the bar, and `minHeight: 0` lets it shrink below its content height
+   * (web flex items default to `min-height: auto`).
+   */
+  slot: {
+    flex: 1,
+    minHeight: 0,
   },
   hiddenSearch: {
     position: 'absolute',

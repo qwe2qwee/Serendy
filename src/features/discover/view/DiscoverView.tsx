@@ -1,31 +1,179 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { GestureDetector, usePanGesture, type PanGestureConfig } from 'react-native-gesture-handler';
 import Animated, {
-  runOnJS,
+  cancelAnimation,
+  runOnUI,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
+  withRepeat,
+  withSequence,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import splashLogo from '@/assets/images/splash-icon.png';
 import { AvailabilityBadge } from '@/components/AvailabilityBadge';
 import { ProductVisual } from '@/components/ProductVisual';
 import type { DiscoverViewModel } from '@/features/discover/viewmodel/useDiscoverViewModel';
 import { useIsWideWeb } from '@/lib/layout';
-import { brand, imageChrome, opacity, radius, scrim, space, touch, type, useTheme } from '@/theme';
+import {
+  brand,
+  duration,
+  easing,
+  gesture,
+  imageChrome,
+  motion,
+  opacity,
+  radius,
+  scrim,
+  space,
+  spring,
+  touch,
+  type,
+  useMotion,
+  useTheme,
+} from '@/theme';
 
 const SWIPE_UP_THRESHOLD = -90;
 const SWIPE_DOWN_THRESHOLD = 90;
-const CARD_MAX_WIDTH = 440;
+const CARD_MAX_WIDTH = 400;
+const FEED_GUTTER = space.xl;
+const ENTRY_OFFSET = 28;
+const HINT_BOB = 6;
+const EXIT_FALLBACK_DISTANCE = 800;
+
+/**
+ * Card motion worklets live at module scope and mutate their arguments rather than
+ * component state, so the deck animation stays off the JS thread and stays readable.
+ */
+function assignShared<T>(target: SharedValue<T>, value: T) {
+  'worklet';
+  target.value = value;
+}
+
+function applyCardDrag(
+  translateY: SharedValue<number>,
+  cardOpacity: SharedValue<number>,
+  translationY: number,
+  allowPrevious: boolean
+) {
+  'worklet';
+  // Rubber-band the card: full follow when the gesture is allowed, a light pull otherwise.
+  const factor = translationY < 0 || allowPrevious ? 0.65 : 0.18;
+  translateY.value = translationY * factor;
+  cardOpacity.value = 1 - Math.min(Math.abs(translateY.value) / 600, 0.35);
+}
+
+function settleCard(
+  translateY: SharedValue<number>,
+  cardOpacity: SharedValue<number>,
+  velocityY: number,
+  reduced: boolean
+) {
+  'worklet';
+  if (reduced) {
+    translateY.value = 0;
+    cardOpacity.value = 1;
+    return;
+  }
+  translateY.value = withSpring(0, { ...spring.settle, velocity: velocityY });
+  cardOpacity.value = withTiming(1, { duration: duration.short3, easing: easing.standard });
+}
+
+function playCardExit(
+  translateY: SharedValue<number>,
+  cardOpacity: SharedValue<number>,
+  lock: SharedValue<boolean>,
+  direction: 1 | -1,
+  distance: number,
+  reduced: boolean,
+  onDone: () => void
+) {
+  'worklet';
+  if (lock.value) {
+    return;
+  }
+  lock.value = true;
+  if (reduced) {
+    // Reduce Motion: fade only, at most 150 ms, no travel (DI 7.5).
+    cardOpacity.value = withTiming(
+      0,
+      { duration: duration.short3, easing: easing.standard },
+      (finished) => {
+        if (finished) {
+          scheduleOnRN(onDone);
+        }
+      }
+    );
+    return;
+  }
+  cardOpacity.value = withTiming(0, {
+    duration: motion.exit.duration,
+    easing: motion.exit.easing,
+  });
+  translateY.value = withTiming(
+    direction === 1 ? -distance : distance,
+    { duration: motion.exit.duration, easing: motion.exit.easing },
+    (finished) => {
+      if (!finished) {
+        return;
+      }
+      scheduleOnRN(onDone);
+    }
+  );
+}
+
+function playCardEnter(
+  translateY: SharedValue<number>,
+  cardOpacity: SharedValue<number>,
+  lock: SharedValue<boolean>,
+  from: number,
+  reduced: boolean
+) {
+  'worklet';
+  if (reduced) {
+    translateY.value = 0;
+    cardOpacity.value = withTiming(1, { duration: duration.short3, easing: easing.standard });
+  } else {
+    translateY.value = from;
+    cardOpacity.value = 0;
+    translateY.value = withTiming(0, {
+      duration: motion.enter.duration,
+      easing: motion.enter.easing,
+    });
+    cardOpacity.value = withTiming(1, { duration: motion.enter.duration });
+  }
+  lock.value = false;
+}
+
+function bobHint(hintOffset: SharedValue<number>, play: boolean) {
+  'worklet';
+  if (!play) {
+    hintOffset.value = 0;
+    return;
+  }
+  hintOffset.value = withRepeat(
+    withSequence(
+      withTiming(-HINT_BOB, { duration: duration.medium1, easing: easing.standard }),
+      withTiming(0, { duration: duration.medium1, easing: easing.standard })
+    ),
+    2,
+    false
+  );
+}
 
 /**
  * Pure presentational Discover Feed View (MB 5.1, DI 3.7, 6.1, 7.2, 11.1).
  * Vertical swipe-up/down stays available beside Next/Previous. Save sits on the photo.
+ * The card exits in the swipe direction and the next one enters from the opposite side,
+ * so the feed reads as one continuous deck of cards.
  */
 export function DiscoverView({
   uiState,
@@ -43,58 +191,145 @@ export function DiscoverView({
 }: DiscoverViewModel) {
   const theme = useTheme();
   const isWideWeb = useIsWideWeb();
-  const translateY = useSharedValue(0);
+  const { reduced } = useMotion();
+
+  const translateY = useSharedValue(ENTRY_OFFSET);
+  const cardOpacity = useSharedValue(0);
+  const lock = useSharedValue(false);
+  const hintOffset = useSharedValue(0);
+  const canGoPreviousSV = useSharedValue(canGoPrevious);
+
   const [stage, setStage] = useState({ width: 0, height: 0 });
-  const [reduceMotion, setReduceMotion] = useState(false);
+  // 1 = moved to the next card (enter from below), -1 = moved back (enter from above).
+  const directionRef = useRef<1 | -1>(1);
+
+  // Enough travel to push the card fully out of the stage, even before layout is measured.
+  const travelDistance = stage.height > 0 ? stage.height : EXIT_FALLBACK_DISTANCE;
 
   useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .then((enabled) => {
-        if (active) setReduceMotion(enabled);
-      })
-      .catch(() => undefined);
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => {
-      active = false;
-      sub.remove();
-    };
-  }, []);
+    assignShared(canGoPreviousSV, canGoPrevious);
+  }, [canGoPrevious, canGoPreviousSV]);
 
-  const panGesture = Gesture.Pan()
-    .activeOffsetY([-12, 12])
-    .onUpdate((event) => {
-      if (event.translationY < 0) {
-        translateY.value = event.translationY * 0.65;
-      } else if (event.translationY > 0) {
-        translateY.value = event.translationY * (canGoPrevious ? 0.65 : 0.18);
-      }
-    })
-    .onEnd((event) => {
-      if (event.translationY < SWIPE_UP_THRESHOLD || event.velocityY < -800) {
-        translateY.value = 0;
-        runOnJS(onNextCard)();
-      } else if (
-        canGoPrevious &&
-        (event.translationY > SWIPE_DOWN_THRESHOLD || event.velocityY > 800)
-      ) {
-        translateY.value = 0;
-        runOnJS(onPreviousCard)();
-      } else {
-        translateY.value = reduceMotion ? 0 : withSpring(0);
-      }
-    });
+  const commitNext = useCallback(() => {
+    directionRef.current = 1;
+    onNextCard();
+  }, [onNextCard]);
+
+  const commitPrevious = useCallback(() => {
+    directionRef.current = -1;
+    onPreviousCard();
+  }, [onPreviousCard]);
+
+  const runExit = useCallback(
+    (direction: 1 | -1) => {
+      'worklet';
+      playCardExit(
+        translateY,
+        cardOpacity,
+        lock,
+        direction,
+        travelDistance,
+        reduced,
+        direction === 1 ? commitNext : commitPrevious
+      );
+    },
+    [commitNext, commitPrevious, reduced, travelDistance, translateY, cardOpacity, lock]
+  );
+
+  const panConfig = useMemo<PanGestureConfig>(
+    () => ({
+      activeOffsetY: [-12, 12],
+      onUpdate: (event) => {
+        'worklet';
+        if (lock.value) {
+          return;
+        }
+        applyCardDrag(translateY, cardOpacity, event.translationY, canGoPreviousSV.value);
+      },
+      onDeactivate: (event) => {
+        'worklet';
+        if (lock.value) {
+          return;
+        }
+        const goNext =
+          event.translationY < SWIPE_UP_THRESHOLD ||
+          event.velocityY < -gesture.dismissVelocity;
+        const goPrevious =
+          canGoPreviousSV.value &&
+          (event.translationY > SWIPE_DOWN_THRESHOLD ||
+            event.velocityY > gesture.dismissVelocity);
+
+        if (goNext) {
+          runExit(1);
+        } else if (goPrevious) {
+          runExit(-1);
+        } else {
+          settleCard(translateY, cardOpacity, event.velocityY, reduced);
+        }
+      },
+    }),
+    [canGoPreviousSV, cardOpacity, lock, reduced, runExit, translateY]
+  );
+
+  const panGesture = usePanGesture(panConfig);
+
+  const handleNext = useCallback(() => {
+    runOnUI(runExit)(1);
+  }, [runExit]);
+
+  const handlePrevious = useCallback(() => {
+    if (!canGoPrevious) {
+      return;
+    }
+    runOnUI(runExit)(-1);
+  }, [canGoPrevious, runExit]);
+
+  const readyProductId = uiState.status === 'ready' ? uiState.currentItem.productId : null;
+
+  // Enter the newly shown card from the side opposite to the exit direction.
+  useEffect(() => {
+    if (readyProductId === null) {
+      assignShared(lock, false);
+      return;
+    }
+    playCardEnter(
+      translateY,
+      cardOpacity,
+      lock,
+      directionRef.current === 1 ? ENTRY_OFFSET : -ENTRY_OFFSET,
+      reduced
+    );
+  }, [readyProductId, reduced, translateY, cardOpacity, lock]);
+
+  const showHint = uiState.status === 'ready' && uiState.showSwipeHint;
+
+  // A single, calm nudge on the first card only. No motion under Reduce Motion (DI 7.5).
+  useEffect(() => {
+    bobHint(hintOffset, showHint && !reduced);
+    return () => {
+      cancelAnimation(hintOffset);
+    };
+  }, [reduced, showHint, hintOffset]);
 
   const animatedCardStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],
+    opacity: cardOpacity.value,
   }));
 
-  const showHint = uiState.status === 'ready' && uiState.showSwipeHint;
-  const reservedBelowCard = 72 + (showHint ? 28 : 0) + (partnerError ? 24 : 0);
+  const animatedHintStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: hintOffset.value }],
+  }));
+
+  const reservedBelowCard = 96 + (showHint ? 30 : 0) + (partnerError ? 24 : 0);
   const availableHeight = Math.max(0, stage.height - reservedBelowCard);
+  const contentWidth = Math.max(0, stage.width - FEED_GUTTER * 2);
   const cardWidth =
-    stage.width > 0
-      ? Math.min(CARD_MAX_WIDTH, stage.width, availableHeight > 0 ? availableHeight * (4 / 5) : CARD_MAX_WIDTH)
+    contentWidth > 0
+      ? Math.min(
+          CARD_MAX_WIDTH,
+          contentWidth,
+          availableHeight > 0 ? availableHeight * (4 / 5) : CARD_MAX_WIDTH
+        )
       : undefined;
 
   return (
@@ -323,12 +558,26 @@ export function DiscoverView({
             </GestureDetector>
 
             {showHint ? (
-              <Text style={[styles.hintText, { color: theme.textMuted }]}>
-                {isWideWeb
-                  ? 'Tap card for details · Use Previous or Next below'
-                  : 'Swipe up for next · Swipe down for previous'}
-              </Text>
+              <Animated.View style={[styles.hintRow, animatedHintStyle]}>
+                <SymbolView
+                  name={{ ios: 'chevron.up', android: 'keyboard_arrow_up', web: 'keyboard_arrow_up' }}
+                  size={14}
+                  tintColor={theme.textMuted}
+                />
+                <Text style={[styles.hintText, { color: theme.textMuted }]}>
+                  {isWideWeb
+                    ? 'Tap card for details · Use Previous or Next below'
+                    : 'Swipe up for next · Swipe down for previous'}
+                </Text>
+              </Animated.View>
             ) : null}
+
+            <Text
+              accessibilityLabel={`Item ${uiState.position} of ${uiState.totalCount}`}
+              style={[styles.positionText, { color: theme.textMuted }]}
+            >
+              {uiState.position} / {uiState.totalCount}
+            </Text>
 
             {partnerError ? (
               <Text style={[styles.errorNotice, { color: theme.danger }]}>{partnerError}</Text>
@@ -340,7 +589,7 @@ export function DiscoverView({
                 accessibilityLabel="Previous product"
                 accessibilityState={{ disabled: !canGoPrevious }}
                 disabled={!canGoPrevious}
-                onPress={onPreviousCard}
+                onPress={handlePrevious}
                 style={({ pressed }) => [
                   styles.iconActionButton,
                   {
@@ -360,7 +609,7 @@ export function DiscoverView({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Next product"
-                onPress={onNextCard}
+                onPress={handleNext}
                 style={({ pressed }) => [
                   styles.secondaryButton,
                   {
@@ -453,7 +702,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: space.lg,
+    paddingHorizontal: FEED_GUTTER,
     paddingBottom: space.md,
   },
   skeletonCard: {
@@ -471,7 +720,7 @@ const styles = StyleSheet.create({
   feedContent: {
     width: '100%',
     maxWidth: CARD_MAX_WIDTH,
-    gap: space.md,
+    gap: space.lg,
   },
   cardShell: {
     width: '100%',
@@ -518,9 +767,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 2,
   },
+  hintRow: {
+    alignItems: 'center',
+    gap: space.xs,
+  },
   hintText: {
     ...type.caption,
     textAlign: 'center',
+  },
+  positionText: {
+    ...type.caption,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
   errorNotice: {
     ...type.caption,

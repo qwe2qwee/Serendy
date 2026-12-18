@@ -2,7 +2,7 @@
 
 ## وثيقة الهوية البصرية والتصميم لتطبيق Serendy
 
-**الإصدار:** 1.0
+**الإصدار:** 1.1 (القسم 7 والبنود المرتبطة به محدّثة لـ Expo SDK 58)
 **الوثيقة المرافقة:** `Serendy_MVP_Product_Blueprint_AR_v1_3.md` (يُشار إليها هنا بـ **MB**)
 **تاريخ الإعداد:** 17 ديسمبر 2026
 **الغرض:** مرجع واحد للألوان والتصميم يعتمد عليه المصمم ومهندس Mobile (React Native + Expo) وأي وكيل برمجي يبني الواجهات، بحيث تخرج الشاشات متسقة وسريعة القرار.
@@ -119,7 +119,7 @@
 | الرمز | HEX | القاعدة | الاستخدام |
 |---|---|---|---|
 | `bg` | `#FFFFFF` | White المعتمد | خلفية الشاشة |
-| `surface1` | `#F0F4F8` | Slate 50% فوق White | البطاقات، أقسام ثانوية |
+| `surface1` | `#F1F4F8` | Slate 50% فوق White | البطاقات، أقسام ثانوية |
 | `surface2` | `#E2E8F0` | **Light Slate المعتمد** | الحقول، Chips، Placeholder |
 | `surface3` | `#CBD1D8` | Slate مع 10% أسود | الضغط (Pressed) |
 
@@ -136,7 +136,7 @@
 
 | الرمز | الداكن | الفاتح | التباين |
 |---|---|---|---|
-| `textMuted` | `#94A3B8` | `#475569` | الداكن: 8.19 على bg، 6.34 على surface2، 5.30 على surface3. الفاتح: 7.58 على bg، 6.86 على surface1، 6.15 على surface2 |
+| `textMuted` | `#94A3B8` | `#475569` | الداكن: 8.19 على bg، 6.34 على surface2، 5.30 على surface3. الفاتح: 7.58 على bg، 6.87 على surface1، 6.15 على surface2 |
 | `borderStrong` (حدود الحقول والمكوّنات) | `#64748B` | `#64748B` | الداكن: 4.41 على bg. الفاتح: 4.76 على bg، 4.31 على surface1 (كلاهما فوق 3:1) |
 
 ### 3.4 رموز الألوان الدلالية (Semantic Tokens)
@@ -317,6 +317,7 @@ Black `#000000` هو لون العلامة المعتمد، فيبقى خلفي�
 - الفاتح: كبسولة سوداء خلف الأيقونة النشطة بمحتوى Lime.
 - النشط يُعرَّف أيضاً بأيقونة ممتلئة ووزن خط أثقل، لا باللون وحده.
 - أقصى عدد تبويبات 4: Discover وSaved وAssistant (وSearch إن لم تكن في الأعلى).
+- التنفيذ: نحتاج شريط تبويب مخصصاً للحفاظ على هذه المواصفات على iOS 26 وما بعده؛ انظر القسم 7.11 والقرار D12.
 
 ### 6.5 البحث والصوت (MB 5.4 و5.5)
 
@@ -334,7 +335,7 @@ Black `#000000` هو لون العلامة المعتمد، فيبقى خلفي�
 
 | الحالة | التصميم |
 |---|---|
-| **Loading** | Skeleton بـ `surface2` يتحرك نحو `surface3`؛ مع Reduce Motion يثبت |
+| **Loading** | لا شيء قبل 300 ms؛ Placeholder للصورة دائماً؛ وSkeleton بـ `surface2` لأول تحميل للخلاصة فقط إن تجاوز 300 إلى 500 ms؛ ثابت مع Reduce Motion (القسم 7.9) |
 | **Empty** | أيقونة خطية + Title + سطر واحد + زر Primary واحد |
 | **Error شبكة** | أيقونة + نص بلون `danger` للعنوان فقط + زر "إعادة المحاولة" |
 | **Image failed** | خلفية `surface2` + أيقونة صورة + يبقى اسم المنتج وسعره ظاهرين (MB 5.1) |
@@ -353,6 +354,8 @@ Black `#000000` هو لون العلامة المعتمد، فيبقى خلفي�
 
 ## 7. الحركة واللمس والإيماءات
 
+**افتراض البيئة (تم التحقق في 18 ديسمبر 2026):** Expo SDK 58 (React Native 0.88)، بالبنية الجديدة (New Architecture) فقط، وReanimated 4.x مع `react-native-worklets`، وGesture Handler 3.x. أما SDK 59 فهو في مرحلة Beta ولا نستخدمه. رموز الحركة الجاهزة في ملف `motion.ts` المرافق لهذه الوثيقة.
+
 ### 7.1 معنى الـ Swipe **[مفتوح]**
 
 MB 4.3 يطلب حسم دلالة الاتجاهات في التصميم قبل البناء. الخياران:
@@ -370,31 +373,124 @@ MB 4.3 يطلب حسم دلالة الاتجاهات في التصميم قبل 
 - WCAG 2.2 يشترط بديلاً بنقرة واحدة لأي حركة سحب (SC 2.5.7 Dragging Movements)، وإرشادات إمكانية الوصول للـ Swipe توصي بأزرار ظاهرة وبمساحات لمس 48 وبفاصل 8 على الأقل.
 - مرحلة أولى فقط: تلميح تعليمي يظهر مرة واحدة (حركة خفيفة للبطاقة الأولى مع نص قصير)، لأن الإيماءات الخفية تضيع على المستخدمين الجدد.
 
-### 7.3 الأرقام الابتدائية للإيماءة
+### 7.3 عتبات الإيماءة وطريقة التنفيذ
 
-ابدأ بالقيم الافتراضية الشائعة في مكتبات React Native لهذا النمط: عتبة نحو **30% من أبعاد الشاشة** وسرعة نحو **800** لتفعيل الإيماءة، وارسم بطاقتين أو ثلاثاً فقط في الوقت نفسه. ثم اضبطها على أجهزة حقيقية. **[اقتراح]**
+**الأرقام الابتدائية [اقتراح]:** عتبة تفعيل نحو **30% من أبعاد الشاشة** وسرعة نحو **800** (وهي الافتراضات الشائعة في مكتبات React Native لهذا النمط، لا معياراً رسمياً)، وارسم بطاقتين أو ثلاثاً فقط في الوقت نفسه. ثم اضبطها على أجهزة حقيقية.
 
-### 7.4 مدد الحركة
+**ملاحظات التنفيذ (راجعتها في الوثائق الرسمية):**
 
-| الحدث | المدة | ملاحظة |
-|---|---|---|
-| الضغط على زر | 80 إلى 120 ms | تصغير 0.97 |
-| اختيار Chip | نحو 150 ms | تبديل لون + أيقونة |
-| خروج البطاقة بعد Swipe | 250 إلى 300 ms | Spring |
-| الانتقال بين الشاشات | 250 إلى 300 ms | |
-| Skeleton | 1.2 إلى 1.5 s | تكرار |
+- Gesture Handler 3 استبدل واجهة الـ Builder بـ Hooks: `usePanGesture({ onBegin, onActivate, onUpdate, onDeactivate, onFinalize, ... })`. وتغيّر اسما `onStart` و`onEnd` إلى `onActivate` و`onDeactivate`.
+- في Gesture Handler 3 صار `GestureDetector` عنصراً مضيفاً (Host View). لُفّ جذر التطبيق بـ `GestureHandlerRootView`.
+- Reanimated 4 نقل دوال الـ Worklet إلى `react-native-worklets`. دالة `runOnJS` صارت قديمة (Deprecated)؛ استعمل `scheduleOnRN` من `react-native-worklets`. وأُزيلت `useAnimatedGestureHandler`.
+- من Expo SDK 54 فصاعداً يتولى `babel-preset-expo` إعداد Babel plugin تلقائياً، فلا تعدّل `babel.config.js` لأجله.
+- حرّك الإيماءات بقيم مشتركة (`useSharedValue`) ولا تستعمل React state أبداً.
+- مخطط عمل لبطاقة Discover في نهاية `motion.ts`. تحقق من أسماء حقول الحدث (`translationY` و`velocityY`) في الأنواع المثبتة، لأني لم أستطع تأكيد `velocityY` في وثائق Gesture Handler 3.
 
-نفّذ الحركة بـ `transform` و`opacity` فقط، وعلى مسار الـ UI عبر Reanimated وGesture Handler. هذا ما تعتمده تجارب تطبيقات Expo للوصول إلى 60fps.
+### 7.4 مدد الحركة ومنحنيات التسارع
+
+القيم هي رموز الحركة في Material 3 (بخطوات 50 ms: القصيرة 50 إلى 200، والمتوسطة 250 إلى 400، والطويلة 450 إلى 600). **[اقتراح]**
+
+| الحدث | الرمز | المدة | المنحنى |
+|---|---|---|---|
+| الضغط على زر | short2 | 100 ms | standard؛ تصغير إلى 0.97 |
+| اختيار Chip أو Toggle | short3 | 150 ms | standard |
+| عناصر صغيرة (شارات، أيقونات) | short4 | 200 ms | standard |
+| الدخول (بطاقة، محتوى) | medium2 | 300 ms | emphasized decelerate |
+| الخروج | short4 | 200 ms | emphasized accelerate (الخروج أقصر من الدخول) |
+| Bottom Sheet | medium3 | 350 ms | emphasized decelerate |
+| الانتقال بين الشاشات | medium4 | 400 ms | emphasized decelerate |
+| تلاشي Placeholder الصورة | short4 | 200 ms | (خاصية `transition` في expo-image) |
+| لمعان Skeleton | — | 1.2 إلى 1.5 s تكرار | خطي |
+
+أي حركة روتينية في الواجهة تتجاوز نحو 500 ms تُراجَع. المنحنيات: standard هو `cubic-bezier(0.2, 0, 0, 1)`، وemphasized decelerate هو `(0.05, 0.7, 0.1, 1)`، وemphasized accelerate هو `(0.3, 0, 0.8, 0.15)`.
+
+نفّذ الحركة بـ `transform` و`opacity` فقط، وعلى مسار الـ UI عبر Reanimated.
 
 ### 7.5 Reduce Motion
 
 عند تفعيل المستخدم تقليل الحركة في النظام: استبدل الحركة بتلاشٍ لا يتجاوز 150 ms، وأوقف الـ Shimmer، وألغِ أي Parallax أو اهتزاز بصري.
 
-### 7.6 الاهتزاز اللمسي (Haptics)
+في الكود: يوفر Reanimated الـ Hook `useReducedMotion`، وتقبل حركاته الخيار `reduceMotion` وقيمته الافتراضية اتباع إعداد النظام. **[مفتوح]** لم أتحقق مما تفعله القيمة الافتراضية بالنوابض عملياً، فاختبرها على جهاز وقرر هل تتجاوزها لكل حركة. الدالة `useMotion()` في `motion.ts` تقص المدد عند 150 ms.
 
-- **نعم:** Light عند الحفظ وإلغاء الحفظ، وعند بدء/إيقاف تسجيل الصوت، وإشعار خفيف عند الخطأ.
-- **لا:** عند كل نقرة أو كل Swipe. الإفراط يقتل معناه (ممارسة شائعة في أدلة Expo).
-- لا تجعل أي معلومة تعتمد على الاهتزاز وحده.
+### 7.6 الاهتزاز اللمسي (expo-haptics)
+
+- **نعم:** الحفظ وإلغاء الحفظ، واختيار الـ Chip، وبدء تسجيل الصوت وإيقافه، وإشعار خفيف عند الخطأ.
+- **لا:** عند كل نقرة أو كل Swipe. الإفراط يقتل معناه.
+- **لا تجعل أي معلومة تعتمد على الاهتزاز وحده.** وثائق Expo تذكر أن Taptic Engine على iOS لا يعمل في وضع توفير الطاقة، أو إن عطّله المستخدم، أو أثناء عمل الكاميرا، أو **أثناء الإملاء الصوتي**، فقد لا يعمل الاهتزاز عند بدء البحث الصوتي.
+- على Android فضّل `performAndroidHapticsAsync` على الاستدعاءات المبنية على Vibrator (لا تحتاج إذن `VIBRATE` حسب الوثائق).
+
+| اللحظة | iOS | Android |
+|---|---|---|
+| حفظ / إلغاء حفظ | `impactAsync(Light)` | `AndroidHaptics.Toggle_On` / `Toggle_Off` |
+| اختيار Chip | `selectionAsync()` | `selectionAsync()` |
+| خطأ | `notificationAsync(Error)` | `AndroidHaptics.Reject` |
+| بدء / إيقاف الصوت | `impactAsync(Light)` | `AndroidHaptics.Gesture_Start` / `Gesture_End` |
+
+للأنماط المخصصة لاحقاً تشير وثائق Expo إلى مكتبة Pulsar. لا حاجة لها في MVP.
+
+### 7.7 ماذا تعني "السلاسة": الأهداف ولماذا
+
+| المقياس | القيمة | المصدر |
+|---|---|---|
+| إحساس مباشر بالتحكم | أقل من 0.1 ثانية | Nielsen Norman Group |
+| بقاء تدفق التفكير دون انقطاع | حتى ثانية واحدة | Nielsen Norman Group |
+| فقدان الانتباه | نحو 10 ثوانٍ | Nielsen Norman Group |
+| ميزانية الإطار عند 60 / 90 / 120Hz | نحو 16.7 / 11 / 8 ms | وثائق Android |
+| إطار بطيء / إطار متجمد | أكثر من 16 ms / أكثر من 700 ms | Android vitals |
+| مؤشر تجاري | تسريع موقع الجوال 0.1 ثانية رفع تحويل المتاجر 8.4% | Deloitte لصالح Google، 2019 |
+
+ملاحظات: دراسة Deloitte قاست سرعة تحميل مواقع الجوال لا الحركة، وهي رصدية، فاعتبرها مؤشر اتجاه فقط. وتضيف محاضرة Apple "Designing Fluid Interfaces" أن السلاسة أكثر من معدل الإطارات: الواجهة السلسة **سريعة الاستجابة وقابلة للمقاطعة وقابلة لتغيير الوجهة**، والتأخيرات والمؤقتات الخفية عدوّها. وفي Serendy السحب هو الفعل الأساسي ويتكرر عشرات المرات في الجلسة، فأي تقطّع يُحَسّ هنا أكثر من أي شاشة أخرى.
+
+**مبادئ الإيماءات [اقتراح]:**
+
+1. **لا يُقفل الإدخال أثناء الحركة.** السحب الجديد يُقبل فوراً.
+2. **قابلة للمقاطعة:** يستطيع المستخدم الإمساك بالبطاقة في منتصف الحركة فتكمل من مكانها (احفظ الإزاحة الابتدائية في `onActivate`).
+3. **قابلة لتغيير الوجهة:** عند الإفلات مرّر سرعة الإصبع إلى النابض (خيار `velocity`) لتستمر الحركة بشكل طبيعي.
+4. **لا مؤقتات خفية** قبل الاستجابة للمس. الاستجابة البصرية لحظة اللمس تصل في الإطار التالي.
+
+### 7.8 النوابض (Springs)
+
+`withSpring` في Reanimated 4 له وضعان: فيزيائي (`stiffness` و`damping` و`mass`) ومبني على المدة (`duration` و`dampingRatio`). والـ `duration` **مدة إدراكية والمدة الفعلية نحو 1.5 ضعفها**، فقيمة 240 تعطي نحو 360 ms. القيم الافتراضية للمرجع: الفيزيائي `damping 120, stiffness 900, mass 4`، والمبني على المدة `550` مع `dampingRatio 1`.
+
+| الإعداد المسبق | القيم | الاستخدام |
+|---|---|---|
+| `settle` | `duration 240, dampingRatio 1` | العودة للسكون بلا ارتداد |
+| `snappy` | `duration 220, dampingRatio 0.9, overshootClamping` | خروج البطاقة من الشاشة |
+| `playful` | `duration 320, dampingRatio 0.6` | لحظة قلب الحفظ فقط |
+
+إعدادات SwiftUI المسبقة من Apple (مدة 0.5 ثانية، وارتداد 0 و0.15 و0.3 لـ smooth وsnappy وbouncy) مرجع جيد لمقدار الارتداد المناسب، لكن مقياس الارتداد عند Apple **ليس** مقياس `dampingRatio` في Reanimated نفسه. اعتبر قيمنا نقطة بداية واضبطها على الأجهزة. **[اقتراح]**
+
+### 7.9 التحميل والسرعة المُدركة
+
+| الانتظار | المعالجة |
+|---|---|
+| أقل من نحو 300 ms | لا شيء (أخّر أي مؤشر 300 إلى 500 ms) |
+| تحميل الصور | Placeholder دائماً: Blurhash/ThumbHash أو `surface2` مع تلاشٍ 200 ms |
+| أول تحميل للخلاصة، أكثر من نحو 500 ms | Skeleton بـ `surface2`، ثابت مع Reduce Motion |
+| من 2 إلى 10 ثوانٍ | مؤشر دوّار أو Skeleton مع نص واضح |
+| أكثر من 10 ثوانٍ | شريط تقدم مع تقدير ومع إمكانية الإلغاء |
+
+الأدلة على شاشات الهيكل متضاربة: توصي بها Nielsen Norman Group لتحميل الصفحات الكاملة، بينما وجدت دراسة أخرى أداءً أضعف لها مقارنة بالمؤشر الدوّار. لا تعتبرها قاعدة ثابتة، واختبرها على جهاز حقيقي.
+
+### 7.10 قواعد الأداء في Expo
+
+1. حرّك على مسار الـ UI فقط عبر Worklets في Reanimated. لا تقرأ القيم المشتركة على خيط JS، واحفظ كائنات الإيماءات في الذاكرة (memoize).
+2. استعمل `expo-image` لصور المنتجات (التفاصيل في 8.1).
+3. استعمل FlashList v2 لشبكة Saved ونتائج البحث. هي JavaScript فقط، ومبنية للبنية الجديدة، ولا تحتاج تقدير الأحجام، وتعيد تدوير العناصر. بطاقة Discover عنصر واحد ولا تحتاجها.
+4. اختبر على **Release builds** لا على وضع التطوير (تحذّر وثائق FlashList من أن وضع التطوير يبدو أبطأ).
+5. اختبر على جهاز Android ضعيف وآخر بـ 120Hz. وتذكر وثائق Reanimated خياراً لتفعيل 120fps.
+6. القياس: Perf Monitor على الأجهزة، وAndroid vitals بعد النشر، وExpo Observe للبدء والتنقل والأخطاء والانهيارات. ويضيف Observe في SDK 59 Beta تجمّد الواجهة وحالات ANR والمهام الطويلة. لم أرَ فيه مقاييس لمعدل الإطارات.
+7. استعمل **Development build** لا Expo Go. دليل Expo للترقية نفسه يقول إن التطبيقات المنشورة يجب أن تستعمل Development builds، وإن Expo Go الجديد يدعم SDK واحداً فقط (أُعلن أن نسخة المتجر لـ SDK 58 تصدر بعد أسابيع من إطلاق 15 أكتوبر، ولم أتأكد من صدورها).
+
+### 7.11 شريط التبويب والتنقل الأصلي **[مفتوح، D12]**
+
+`NativeTabs` في Expo Router يعطي تبويبات أصلية من النظام (أسلس وأقرب لإحساس المنصة) لكن التخصيص فيها محدود. من الوثائق:
+
+- المتاح: `tintColor` و`iconColor` (الافتراضي والمحدد) و`labelStyle` وألوان الشارات؛ أما `indicatorColor` فيعمل على Android وWeb فقط.
+- `backgroundColor` و`blurEffect` **بلا أثر على iOS 26 وما بعده**، حيث يرسم النظام خلفية الشريط (Liquid Glass).
+- يكيّف Liquid Glass ألوانه مع المحتوى الفاتح أو الداكن خلفه، فيجب أن يستعمل لون الأيقونة المحددة `DynamicColorIOS` أو `PlatformColor`. وأيقونة Lime ثابتة على زجاج فاتح تفشل في التباين (1.18:1).
+
+إذن لا يستطيع `NativeTabs` إعادة إنتاج مواصفاتنا (شريط أسود وتبويب نشط Lime في الداكن، وكبسولة سوداء بمحتوى Lime في الفاتح) على iOS 26 وما بعده. الخياران: شريط تبويب مخصص بـ JavaScript يحفظ العلامة وضمانات التباين (توصيتي لـ MVP)، أو `NativeTabs` بلون محايد أسود/أبيض وتظهر العلامة في مكان آخر.
 
 ---
 
@@ -402,8 +498,9 @@ MB 4.3 يطلب حسم دلالة الاتجاهات في التصميم قبل 
 
 ### 8.1 التحميل **[اقتراح]**
 
-- استعمل `expo-image` (تخزين مؤقت، Placeholder، انتقال تلاشٍ 200 ms) بدل `Image` الأساسي.
-- Placeholder إما Blurhash أو لون مسيطر من الكتالوج، وإلا `surface2`.
+- استعمل `expo-image` بدل `Image` الأساسي. حسب وثائق Expo هي تدعم Placeholder بـ BlurHash وThumbHash، والانتقال بين الصور (خاصية `transition` بالميلي ثانية)، و`contentFit` (الافتراضي `cover`)، والتخزين المؤقت على القرص والذاكرة، وهي مضمّنة في Expo Go.
+- مرّر `placeholder` (قيمة Blurhash أو ThumbHash من الكتالوج، وإلا خلفية `surface2`) مع `transition={200}`.
+- تنبيه التخزين المؤقت: مع التخزين الافتراضي على القرص لا يتبع الكاش رأسَي `Cache-Control` و`Expires` في استجابة الصورة. فإن استبدل الشريك صورة على الرابط نفسه فقد تبقى القديمة. استعمل روابط صور مُرقّمة بالإصدار أو اضبط `cachePolicy` عن قصد.
 - حدّد أبعاد الصورة دائماً لتجنب قفزة التخطيط، وحمّل مسبقاً البطاقتين أو الثلاث التالية (MB 9.1).
 - نسبة البطاقة 4:5 (وهي من النسب الشائعة لبطاقات الـ Swipe المبنية على Feeds المنتجات إلى جانب 1:1).
 
@@ -440,11 +537,11 @@ MB 4.3 يطلب حسم دلالة الاتجاهات في التصميم قبل 
 | تباين العناصر | 3:1 للأيقونات وحدود الحقول والحالات (WCAG 1.4.11) |
 | التركيز | حلقة واضحة 2px، وتباينها 3:1 فأكثر |
 | اللون وحده | ممنوع للحالة؛ أضف أيقونة أو نصاً أو شكلاً (WCAG 1.4.1) |
-| مساحة اللمس | 44pt iOS و48dp Android، وفاصل 8 |
+| مساحة اللمس | 44pt iOS و48dp Android، وفاصل 8. هذه توصيات المنصتين؛ أما الحد الأدنى في WCAG 2.2 مستوى AA فهو 24×24 بكسل فقط (SC 2.5.8) و44 هو AAA (SC 2.5.5). نحن نلتزم بـ 44/48 |
 | بديل السحب | أزرار ظاهرة لكل إيماءة (SC 2.5.7) |
 | قارئ الشاشة | `accessibilityLabel` و`accessibilityRole` لكل أيقونة؛ زر الحفظ يعلن حالته ("حفظ المنتج" / "إزالة من المحفوظات")؛ البطاقة تُقرأ كوحدة: الاسم، العلامة، السعر، المتجر |
 | تكبير الخط | تخطيط سليم حتى 200% |
-| Reduce Motion | احترام إعداد النظام (القسم 7.5) |
+| Reduce Motion | احترام إعداد النظام (القسم 7.5)؛ استعمل `useReducedMotion` من Reanimated |
 | الوميض | لا يزيد عن 3 مرات في الثانية |
 | الصوت | بديل نصي دائماً (البحث النصي والتعديل بعد التحويل) |
 | Lime | لا يقوم وحده بوظيفة معلومة؛ والتباين محسوب أعلاه |
@@ -593,7 +690,7 @@ export type Theme = Record<keyof typeof dark, string>;
 
 const light: Theme = {
   bg: '#FFFFFF',
-  surface1: '#F0F4F8',
+  surface1: '#F1F4F8',
   surface2: '#E2E8F0',
   surface3: '#CBD1D8',
   textHeading: '#000000',
@@ -636,6 +733,8 @@ export const type = {
 ```
 
 قواعد الاستخدام: لا HEX مباشرة في المكوّنات، فقط `useTheme()`. وأي لون جديد يمر عبر هذا الملف بعد اعتماده.
+
+رموز الحركة (المدد والمنحنيات والنوابض وقيم الإيماءات والاهتزاز ومخطط بطاقة Discover) في ملف `theme/motion.ts` المسلَّم منفصلاً.
 
 ---
 
@@ -690,7 +789,32 @@ export const type = {
 | RTL | [Translated: RTL mistakes](https://translated.com/resources/arabic-rtl-market-localization-mistakes) | مقال | الانعكاس ليس قلباً بسيطاً، والأرقام والوسائط تبقى LTR | 10.2 |
 | RTL في RN | [DEV: Arabic app with Expo](https://dev.to/ahmedashourdev/what-i-learned-shipping-a-fully-rtl-arabic-app-with-react-native-and-expo-f14) | تجربة مطوّر | أنماط LTR أولاً بخصائص منطقية وتحقق من RTL فيما لا يعكسه المحرك | 10.4 |
 
-**ما لم أتحقق منه:** موقع serendy.ai (الألوان من المالك)، وخطوط الموقع وأشكاله وشعاره، وأي تصميم داخلي أصلي لـ Serendy. هذه الوثيقة تبني هوية MVP من القيم المعتمدة فقط، ولا تدّعي مطابقة تصميم Serendy الأصلي.
+### مصادر الحركة وExpo (أُضيفت في 1.1)
+
+| الموضوع | المصدر | النوع | الخلاصة بصياغتنا | أين طُبّقت |
+|---|---|---|---|---|
+| حدود الاستجابة | [Nielsen Norman Group: Response Times](https://www.nngroup.com/videos/3-response-time-limits-interaction-design/) | بحث | نحو 0.1 ثانية وثانية و10 ثوانٍ هي عتبات الإحساس المباشر وتدفق التفكير وفقدان الانتباه | 7.7 |
+| الواجهات السلسة | [Apple WWDC18 803: Designing Fluid Interfaces](https://developer.apple.com/wwdc18/803) | محاضرة رسمية | السلاسة استجابة وقابلية للمقاطعة وتغيير الوجهة، وأكثر من معدل الإطارات | 7.7 |
+| ميزانية الإطار | [Android vitals: Slow rendering](https://developer.android.com/google/play/vitals/render) | وثائق رسمية | ما فوق 16 ms إطار بطيء وما فوق 700 ms متجمد | 7.7 |
+| ميزانية الإطار | [Android Developers Blog: High refresh rate](https://android-developers.googleblog.com/2020/04/high-refresh-rate-rendering-on-android.html) | مدونة رسمية | نحو 11 ms عند 90Hz و8 ms عند 120Hz | 7.7 |
+| مؤشر تجاري | [web.dev: Milliseconds make millions](https://web.dev/case-studies/milliseconds-make-millions) | دراسة لصالح Google | تسريع موقع الجوال 0.1 ثانية رفع تحويل المتاجر؛ سرعة تحميل ويب، رصدية | 7.7 |
+| رموز المدد والمنحنيات | [رموز حركة Material 3 كما تُولَّد في Flutter](https://flutter.googlesource.com/mirrors/flutter/+/adc7dfe87ebc5ff6cb6ceb786efaa83058fdc1a1/dev/tools/gen_defaults/lib/motion_template.dart) ومكتبات عدة | ثانوي | خطوات 50 ms من 50 إلى 1000 ms ومنحنيات standard وemphasized | 7.4 |
+| النوابض | [Reanimated: withSpring](https://docs.swmansion.com/react-native-reanimated/docs/animations/withSpring/) | وثائق رسمية | وضعان؛ `duration` إدراكية (نحو 1.5 ضعف الفعلية)؛ `reduceMotion` يتبع النظام افتراضياً | 7.5، 7.8 |
+| النوابض | [Apple WWDC23 10158: SwiftUI animation presets](https://developer.apple.com/la/videos/play/wwdc2023/10158/) | وثائق رسمية | مدد 0.5 ثانية وقيم ارتداد 0 و0.15 و0.3 | 7.8 |
+| Reanimated 4 | [Reanimated: migration from 3.x](https://docs.swmansion.com/react-native-reanimated/docs/unreleased/guides/migration-from-3.x/) | وثائق رسمية | دوال Worklet انتقلت إلى `react-native-worklets`؛ `runOnJS` قديمة لصالح `scheduleOnRN`؛ أُزيلت `useAnimatedGestureHandler` | 7.3 |
+| الإيماءات | [Gesture Handler: Upgrading to 3](https://docs.swmansion.com/react-native-gesture-handler/docs/guides/upgrading-to-3) | وثائق رسمية | واجهة Hooks (`usePanGesture`)، وتغيير أسماء الدوال، و`GestureDetector` عنصر مضيف | 7.3 |
+| الإيماءات | [Gesture Handler: Gesture animation](https://docs.swmansion.com/react-native-gesture-handler/docs/fundamentals/gesture-animation/) | وثائق رسمية | مثال Pan Hook يقود قيماً مشتركة في Reanimated | 7.3 |
+| حالة Expo | [Expo SDK 58](https://expo.dev/changelog/sdk-58) و[SDK 59 Beta](https://expo.dev/changelog/sdk-59-beta) | سجل تغييرات رسمي | SDK 58 (RN 0.88) صدر 15 أكتوبر 2026؛ وSDK 59 Beta (RN 0.89) يرفع Reanimated إلى 4.7 و4.8 | مقدمة 7 |
+| البنية الجديدة | [Expo SDK 55](https://expo.dev/changelog/sdk-55) و[SDK 54](https://expo.dev/changelog/sdk-54) | سجل تغييرات رسمي | أُسقطت البنية القديمة في SDK 55؛ وReanimated 4 وFlashList v2 يحتاجان البنية الجديدة | مقدمة 7 |
+| Development builds | [Expo: How to upgrade to SDK 58](https://expo.dev/blog/how-to-upgrade-to-sdk-58) | مدونة رسمية | Expo Go الجديد يدعم SDK واحداً؛ والتطبيقات المنشورة تستعمل Development builds | 7.10 |
+| الصور | [Expo Image docs](https://docs.expo.dev/versions/v55.0.0/sdk/image/) | وثائق رسمية | BlurHash/ThumbHash، وانتقالات، وتخزين لا يتبع Cache-Control | 8.1 |
+| الاهتزاز | [Expo Haptics docs (SDK 58)](https://docs.expo.dev/versions/v58.0.0/sdk/haptics.md) | وثائق رسمية | شروط عدم عمل الاهتزاز على iOS؛ دالة Android؛ القيم المتاحة | 7.6 |
+| القوائم | [FlashList v2](https://github.com/shopify/flash-list) و[دليل الترحيل](https://shopify.github.io/flash-list/docs/v2-migration) | وثائق رسمية | JS فقط، وللبنية الجديدة فقط، بلا تقدير أحجام، مع Masonry | 7.10 |
+| التبويبات | [Expo Router Native tabs](https://docs.expo.dev/versions/latest/sdk/router/native-tabs/) و[الدليل](https://docs.expo.dev/router/advanced/native-tabs/) | وثائق رسمية | خصائص الألوان المتاحة؛ لا تحكم بالخلفية على iOS 26 وما بعده؛ Liquid Glass متكيّف | 7.11 |
+| التحميل | [Nielsen Norman Group: Skeleton screens](https://nngroup.com/articles/skeleton-screens/) | بحث | هياكل لتحميل الصفحات الكاملة؛ لا حاجة لها دون ثانية | 7.9 |
+| أحجام اللمس | [W3C: Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum) | معيار رسمي | الحد الأدنى AA هو 24×24 بكسل | 9 |
+
+**ما لم أتحقق منه:** موقع serendy.ai (الألوان من المالك)، وخطوط الموقع وأشكاله وشعاره، وأي تصميم داخلي أصلي لـ Serendy. هذه الوثيقة تبني هوية MVP من القيم المعتمدة فقط، ولا تدّعي مطابقة تصميم Serendy الأصلي. وفي قسم الحركة لم أتحقق أيضاً من: موقع Material 3 الرسمي نفسه (القيم من مولّد رموز Flutter ومكتبات متفقة)، وتوقيع `Easing.bezier`، واسم الحقل `velocityY` في أحداث Gesture Handler 3، وما تفعله `ReduceMotion.System` بالنوابض عملياً، وهل صدرت نسخة Expo Go لـ SDK 58 في المتجر، وأي قياس فعلي على الأجهزة.
 
 ---
 
@@ -709,6 +833,9 @@ export const type = {
 | D9 | الشعار وأيقونة التطبيق وشاشة البداية | غير متوفرة لدي | أرسل الملفات الأصلية؛ والاقتراح أرضية سوداء ورمز Lime |
 | D10 | صياغة الإفصاح عن العمولة | — | مراجعة قانونية حسب الأسواق |
 | D11 | لغة العرض الداخلي | LTR أو RTL | حسمها يحدد أولوية اختبار RTL |
+| D12 | تنفيذ شريط التبويب | شريط JS مخصص، أو `NativeTabs` من Expo Router بلون محايد | شريط مخصص لـ MVP (يحفظ العلامة والتباين)؛ وجرّب `NativeTabs` على جهاز iOS 26+ حقيقي قبل القرار |
+| D13 | أسلوب العمل مع Expo | Development build أو Expo Go | Development build (توصية Expo نفسها للتطبيقات المنشورة) |
+| D14 | الاهتزاز المتقدم | `expo-haptics` وحده أو إضافة Pulsar | `expo-haptics` لـ MVP |
 
 ---
 
@@ -728,11 +855,18 @@ export const type = {
 - [ ] مجرَّبة في RTL (أو موثّق أنها مؤجلة).
 - [ ] مجرَّبة في الوضعين الداكن والفاتح.
 - [ ] جُرّب التمرير على جهاز OLED حقيقي (iPhone وSamsung).
+- [ ] اختُبرت على Release build لا على وضع التطوير.
+- [ ] اختُبرت على جهاز Android ضعيف وآخر بـ 120Hz.
+- [ ] الحركات بـ `transform` و`opacity` فقط، على مسار الـ UI، بقيم مشتركة.
+- [ ] لا يُقفل الإدخال أثناء الحركة، ويمكن الإمساك بالبطاقة في منتصفها.
+- [ ] الاهتزاز لا يحمل معلومة وحده.
 
 ---
 
 ## سجل المراجعة
 
 **الإصدار 1.0 (17 ديسمبر 2026):** الإصدار الأول. اعتمد الألوان الأربعة المعتمدة من المالك، واشتق منها الدرجات بقواعد موثقة وحسب التباين بصيغة WCAG، وربط التصميم بشاشات MB، وأضاف ملخص بحث من مجتمعات الممارسين والإرشادات الرسمية، وحدد 11 قراراً مفتوحاً.
+
+**الإصدار 1.1 (18 ديسمبر 2026):** أُعيدت كتابة القسم 7 لـ Expo SDK 58 بعد مراجعة الوثائق الرسمية (Reanimated 4 وGesture Handler 3 وexpo-haptics وNative Tabs وexpo-image وFlashList v2). أُضيفت رموز المدد والمنحنيات في Material 3، وإعدادات النوابض، ومبادئ الإيماءات، وقواعد التحميل والأداء، وقرار شريط التبويب. وُضّحت أحجام اللمس مقابل WCAG. وأُضيفت القرارات D12 إلى D14، وبنود جديدة في قائمة الفحص، وملف `motion.ts`.
 
 *نهاية الوثيقة.*

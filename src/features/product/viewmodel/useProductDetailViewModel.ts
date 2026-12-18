@@ -3,9 +3,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useDemoCatalog, type DemoProductDetail } from '@/features/catalog/model/demoCatalogStore';
 import { createOutboundClickId, trackEvent } from '@/lib/analytics';
-import { triggerErrorHaptic } from '@/lib/haptics';
 import { formatMoney, formatOfferFreshness } from '@/lib/localization';
 import { openPartnerUrl } from '@/lib/partnerLinking';
+import { haptic } from '@/theme';
 
 export interface ProductDetailViewModel {
   item: DemoProductDetail | null;
@@ -129,6 +129,17 @@ export function useProductDetailViewModel(productId?: string): ProductDetailView
     toggleSave(item.productId);
   }, [item, toggleSave]);
 
+  const onSelectVariant = useCallback(
+    (variantId: string) => {
+      if (selectedVariantId === variantId) {
+        return;
+      }
+      void haptic.select();
+      setSelectedVariantId(variantId);
+    },
+    [selectedVariantId],
+  );
+
   const onVisitStore = useCallback(() => {
     if (!item) {
       return;
@@ -141,7 +152,7 @@ export function useProductDetailViewModel(productId?: string): ProductDetailView
     void openPartnerUrl(item.affiliateUrl).then((ok) => {
       if (!ok) {
         setPartnerError('Could not open the partner store link.');
-        void triggerErrorHaptic();
+        void haptic.error();
       }
     });
   }, [item]);
@@ -166,7 +177,7 @@ export function useProductDetailViewModel(productId?: string): ProductDetailView
     similarItems,
     onBack,
     onSelectImageIndex: setActiveImageIndex,
-    onSelectVariant: setSelectedVariantId,
+    onSelectVariant,
     onToggleSave,
     onVisitStore,
     onOpenSimilar,

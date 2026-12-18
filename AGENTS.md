@@ -36,8 +36,8 @@ Follow strict **MVVM** separation with **Expo Router** (`src/app/`):
   - `viewmodel/` — Custom hooks (`use<Feature>ViewModel.ts`) managing UI state unions (`loading | ready | empty | error | unavailable`), optimistic updates, cursor pagination, and command callbacks. **No JSX or StyleSheet here.**
   - `view/` — Pure presentational screens/components (`*View.tsx`) receiving ViewModel state + actions via props and consuming `@/theme` tokens only.
 - **`src/components/`:** Shared atomic presentational components (`useTheme()` only).
-- **`src/theme/`:** `tokens.ts` (palette, spacing, radii, typography, `toNavigationTheme`) + `ThemeProvider.tsx` (`AppThemeProvider`, `useTheme`, `useThemeController`) synced with React Navigation & `expo-system-ui`.
-- **`src/lib/`:** Supabase client, `app_config`, `keyboard.tsx` (`AppKeyboardProvider` & `react-native-keyboard-controller` wrappers), analytics batching, and localization (`Intl.NumberFormat`).
+- **`src/theme/`:** `tokens.ts` (palette, spacing, radii, touch targets, typography, `scrim`, `imageChrome`, `toNavigationTheme`) + `motion.ts` (`duration`, `easing`, `spring`, `motion`, `gesture` tokens + `haptic` + `useMotion`) + `ThemeProvider.tsx` (`AppThemeProvider`, `useTheme`, `useThemeController`) synced with React Navigation & `expo-system-ui`. Motion values and haptics come from here — never re-declare them in screens.
+- **`src/lib/`:** Supabase client, `app_config`, `keyboard.tsx` (`AppKeyboardProvider` & `react-native-keyboard-controller` wrappers), layout (`useIsWideWeb`), analytics batching, and localization (`Intl.NumberFormat`).
 - **`src/types/`:** Shared TypeScript contracts aligned with backend `*_v1` payloads.
 - **Reference Docs (`Docs/`):** Source of truth before building features (do not duplicate their contents here):
   - Product scope & UX: `Docs/Serendy_MVP_Product_Blueprint_AR_v1.3.md`
@@ -54,7 +54,8 @@ Follow strict **MVVM** separation with **Expo Router** (`src/app/`):
 
 ## UI, Colors, Performance & Accessibility Rules
 
-- **Theme tokens only:** Import `useTheme()` / `useThemeController()` from `@/theme`. Never call raw `useColorScheme()` in UI components or hardcode raw HEX values outside `src/theme/tokens.ts`.
+- **Theme tokens only:** Import `useTheme()` / `useThemeController()` from `@/theme`. Never call raw `useColorScheme()` in UI components or hardcode raw HEX values outside `src/theme/tokens.ts`. `AppThemeProvider` is dark-first and persists the user's System/Dark/Light choice (`AsyncStorage`); change it only via `useThemeController().setMode`.
+- **Motion & haptics (DI 7.4–7.6):** Animate `transform`/`opacity` only, on the UI thread via Reanimated, using `@/theme` motion tokens (`duration`, `easing`, `spring`, `motion`, `gesture`) — no hardcoded durations or curves. Respect Reduce Motion: fade only, ≤ 150 ms, no parallax/shimmer/visual shake (use `useReducedMotion` or `useMotion()`), and leave Reanimated's `ReduceMotion.System` default in place. Fire haptics only through `haptic` from `@/theme` (Save/Unsave, Chip select, Voice start/stop, errors) — never on every tap or swipe, and never as the sole carrier of information (DI 7.6).
 - **Dark-first + Lime discipline:** Default dark (`#000000`). Use Lime (`#C8FF3D`) for **one** primary CTA/active signal per screen. NEVER use Lime as text, icon, or border on White (`#FFFFFF`) or Light Slate (`#E2E8F0`); in light mode, active fills invert to Black (`#000000`) with Lime (`#C8FF3D`) content.
 - **App Icons & Splash:** Expo requires square `.png` assets (`1024x1024` for `icon.png`); keep splash dark (`#000000`) so the `#C8FF3D` emblem never sits on white.
 - **Keyboard handling:** Keep `android.softwareKeyboardLayoutMode: "resize"` in `app.json` (Android edge-to-edge). Wrap root in `AppKeyboardProvider` and use `@/lib/keyboard` (`KeyboardAwareScrollView`, `KeyboardAvoidingView`, `KeyboardChatScrollView`, `KeyboardToolbar`, `useKeyboardHandler`); hide bottom tab bar (`SerendyTabBar`) when keyboard opens.

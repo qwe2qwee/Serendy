@@ -1,5 +1,13 @@
 import { SymbolView } from 'expo-symbols';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AvailabilityBadge } from '@/components/AvailabilityBadge';
@@ -7,9 +15,13 @@ import { ProductVisual } from '@/components/ProductVisual';
 import type { SavedViewModel } from '@/features/saved/viewmodel/useSavedViewModel';
 import { imageChrome, opacity, radius, space, touch, type, useTheme } from '@/theme';
 
+const GRID_COLUMNS = 2;
+const GRID_GAP = space.md;
+
 /** Presentational Saved Items grid with undo snackbar (DI 6.8 & 11). */
 export function SavedView({
   cards,
+  savedCount,
   undoCandidateTitle,
   onRemoveSaved,
   onUndoRemove,
@@ -17,11 +29,25 @@ export function SavedView({
   onGoToDiscover,
 }: SavedViewModel) {
   const theme = useTheme();
+  const [gridWidth, setGridWidth] = useState(0);
+  // DI 11: fixed two-column grid. Width is measured so cards always fill the row
+  // exactly (robust on 320px where percentage + minWidth used to collapse to one column).
+  const cardWidth =
+    gridWidth > 0 ? (gridWidth - GRID_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS : undefined;
+
+  const handleGridLayout = (event: LayoutChangeEvent) => {
+    setGridWidth(event.nativeEvent.layout.width);
+  };
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.root, { backgroundColor: theme.bg }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <Text style={[styles.heading, { color: theme.textHeading }]}>Saved</Text>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        <Text style={[styles.heading, { color: theme.textHeading }]}>
+          Saved
+          {savedCount > 0 ? (
+            <Text style={{ color: theme.textMuted }}> · {savedCount}</Text>
+          ) : null}
+        </Text>
 
         {cards.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.surface1 }]}>
@@ -52,9 +78,16 @@ export function SavedView({
             </Pressable>
           </View>
         ) : (
-          <View style={styles.grid}>
+          <View style={styles.grid} onLayout={handleGridLayout}>
             {cards.map(({ item, formattedPrice }) => (
-              <View key={item.productId} style={[styles.gridCard, { backgroundColor: theme.surface1 }]}>
+              <View
+                key={item.productId}
+                style={[
+                  styles.gridCard,
+                  cardWidth ? { width: cardWidth } : null,
+                  { backgroundColor: theme.surface1 },
+                ]}
+              >
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`${item.title}, ${formattedPrice}, ${item.merchant.name}. Open details`}
@@ -81,7 +114,9 @@ export function SavedView({
                     <Text style={[styles.price, { color: theme.textHeading }]}>
                       {formattedPrice}
                     </Text>
-                    <AvailabilityBadge status={item.availability.status} />
+                    <View style={styles.badgeRow}>
+                      <AvailabilityBadge status={item.availability.status} />
+                    </View>
                   </View>
                 </Pressable>
 
@@ -133,6 +168,9 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
+  scroll: {
+    flex: 1,
+  },
   scrollContent: {
     paddingHorizontal: space.lg,
     paddingTop: space.md,
@@ -175,9 +213,6 @@ const styles = StyleSheet.create({
   },
   gridCard: {
     position: 'relative',
-    width: '48%',
-    minWidth: 150,
-    maxWidth: 296,
     borderRadius: radius.card,
     overflow: 'hidden',
   },
@@ -201,6 +236,10 @@ const styles = StyleSheet.create({
   cardBody: {
     padding: space.md,
     gap: space.xs,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   merchant: {
     ...type.caption,

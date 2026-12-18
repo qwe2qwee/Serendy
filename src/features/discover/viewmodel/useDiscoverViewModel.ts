@@ -1,11 +1,12 @@
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useDemoCatalog, type DemoProductDetail } from '@/features/catalog/model/demoCatalogStore';
 import { createOutboundClickId, trackEvent } from '@/lib/analytics';
-import { triggerErrorHaptic } from '@/lib/haptics';
 import { formatMoney } from '@/lib/localization';
 import { openPartnerUrl } from '@/lib/partnerLinking';
+import { haptic } from '@/theme';
 
 export type DiscoverFeedUiState =
   | { status: 'loading' }
@@ -67,6 +68,17 @@ export function useDiscoverViewModel(): DiscoverViewModel {
       });
     }
   }, [currentItem, cursorIndex, errorMsg, isLoading]);
+
+  // Warm the next product photo so it is decoded before the card animates in (MB 9.1).
+  useEffect(() => {
+    const source = feedItems[cursorIndex + 1]?.imageSource;
+    if (source && typeof source === 'object' && !Array.isArray(source)) {
+      const uri = (source as { uri?: string }).uri;
+      if (typeof uri === 'string' && uri.length > 0) {
+        void Image.prefetch(uri);
+      }
+    }
+  }, [cursorIndex, feedItems]);
 
   const uiState = useMemo<DiscoverFeedUiState>(() => {
     if (isLoading) {
@@ -160,7 +172,7 @@ export function useDiscoverViewModel(): DiscoverViewModel {
     void openPartnerUrl(currentItem.affiliateUrl).then((ok) => {
       if (!ok) {
         setPartnerError('Could not open partner store link.');
-        void triggerErrorHaptic();
+        void haptic.error();
       }
     });
   }, [currentItem]);

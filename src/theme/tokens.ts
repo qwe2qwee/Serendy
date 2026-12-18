@@ -38,7 +38,7 @@ export type Theme = Record<keyof typeof dark, string>;
 
 const light: Theme = {
   bg: '#FFFFFF',
-  surface1: '#F0F4F8',
+  surface1: '#F1F4F8',
   surface2: '#E2E8F0',
   surface3: '#CBD1D8',
   textHeading: '#000000',

@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { getAnalyticsSessionId, trackEvent } from '@/lib/analytics';
-import { triggerErrorHaptic, triggerLightHaptic } from '@/lib/haptics';
+import { haptic } from '@/theme';
 
 /** All required states from Product Blueprint 5.5 & Design Identity 6.5. */
 export type VoiceStatus =
@@ -34,7 +34,7 @@ export function useVoiceViewModel(): VoiceViewModel {
   const [transcript, setTranscript] = useState('');
 
   const onToggleDemoRecording = useCallback(() => {
-    void triggerLightHaptic();
+    void haptic.record(status !== 'recording');
     if (status === 'recording') {
       setStatus('review');
       setTranscript('bag under 80');
@@ -53,7 +53,7 @@ export function useVoiceViewModel(): VoiceViewModel {
       nextStatus === 'unsupported_language' ||
       nextStatus === 'offline'
     ) {
-      void triggerErrorHaptic();
+      void haptic.error();
     }
   }, []);
 

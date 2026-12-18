@@ -5,10 +5,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AvailabilityBadge } from '@/components/AvailabilityBadge';
 import { ProductVisual } from '@/components/ProductVisual';
 import type { ProductDetailViewModel } from '@/features/product/viewmodel/useProductDetailViewModel';
-import { useIsWideWeb } from '@/lib/layout';
+import { useContentGutter, useIsWideWeb } from '@/lib/layout';
 import { brand, opacity, radius, space, touch, type, useTheme } from '@/theme';
 
-const HERO_MAX_HEIGHT = 420;
+const FRAME_MAX = 640;
+const FRAME_MAX_WIDE = 1040;
+const HERO_MAX_HEIGHT_WIDE = 640;
+/** The hero never eats more than half of the first screen, so the name and price stay above the fold. */
+const HERO_VIEWPORT_RATIO = 0.5;
+const HERO_MIN_HEIGHT = 240;
 
 /** Presentational Product Detail screen pushed above the tab bar (DI 8.2–8.5, 11.2). */
 export function ProductDetailView({
@@ -31,7 +36,8 @@ export function ProductDetailView({
 }: ProductDetailViewModel) {
   const theme = useTheme();
   const wide = useIsWideWeb();
-  const { width } = useWindowDimensions();
+  const gutter = useContentGutter();
+  const { width, height } = useWindowDimensions();
 
   if (!item) {
     return (
@@ -51,8 +57,17 @@ export function ProductDetailView({
   const gallery = item.gallerySources;
   const activeSource = gallery[activeImageIndex] ?? item.imageSource;
   const isUnavailable = item.availability.status === 'unavailable';
-  const contentWidth = wide ? Math.min(480, (width - 80) / 2) : Math.min(640, width - space.lg * 2);
-  const heroHeight = Math.min(HERO_MAX_HEIGHT, Math.round(contentWidth * (5 / 4)));
+  const unknownPrice = item.availability.status === 'unknown';
+
+  const frameWidth = wide ? Math.min(FRAME_MAX_WIDE, width) : Math.min(FRAME_MAX, width);
+  const innerWidth = Math.max(0, frameWidth - gutter * 2);
+  const heroWidth = wide ? Math.max(0, (innerWidth - space.xl) / 2) : innerWidth;
+  const heroHeight = wide
+    ? Math.round(Math.min(heroWidth * (5 / 4), HERO_MAX_HEIGHT_WIDE))
+    : Math.max(
+        HERO_MIN_HEIGHT,
+        Math.min(Math.round(height * HERO_VIEWPORT_RATIO), Math.round(heroWidth * (5 / 4))),
+      );
 
   const visitButton = (
     <Pressable
@@ -96,29 +111,129 @@ export function ProductDetailView({
     </Pressable>
   );
 
+  const galleryNode = (
+    <>
+      <ProductVisual
+        source={activeSource}
+        title={item.title}
+        aspectRatio={null}
+        style={{ width: heroWidth, height: heroHeight }}
+      />
+      {gallery.length > 1 ? (
+        <View style={styles.galleryOverlay} pointerEvents="box-none">
+          <View style={styles.galleryDots}>
+            {gallery.map((_, idx) => {
+              const active = idx === activeImageIndex;
+              return (
+                <Pressable
+                  key={idx}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Image ${idx + 1} of ${gallery.length}`}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => onSelectImageIndex(idx)}
+                  style={styles.dotBtn}
+                >
+                  <View
+                    style={[
+                      styles.dot,
+                      {
+                        width: active ? 20 : 8,
+                        backgroundColor: active ? theme.accentFill : brand.slate,
+                      },
+                    ]}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={[styles.galleryPill, { backgroundColor: theme.overlay }]}>
+            <Text style={[styles.galleryText, { color: theme.textBody }]}>
+              {activeImageIndex + 1}/{gallery.length}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+    </>
+  );
+
+  const similarSection =
+    similarItems.length > 0 ? (
+      <View style={styles.section}>
+        <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>Similar items</Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.similarRow}
+        >
+          {similarItems.map(({ item: sim, formattedPrice: simPrice }) => (
+            <Pressable
+              key={sim.productId}
+              accessibilityRole="button"
+              accessibilityLabel={`${sim.title}, ${simPrice}`}
+              onPress={() => onOpenSimilar(sim.productId)}
+              style={[
+                styles.similarCard,
+                wide ? styles.similarCardWide : null,
+                { backgroundColor: theme.surface1 },
+              ]}
+            >
+              <ProductVisual
+                source={sim.imageSource}
+                title={sim.title}
+                aspectRatio={1}
+                style={styles.similarImage}
+              />
+              <Text numberOfLines={2} style={[styles.similarTitle, { color: theme.textHeading }]}>
+                {sim.title}
+              </Text>
+              <Text style={[styles.similarPrice, { color: theme.textBody }]}>{simPrice}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
+    ) : null;
+
+  const disclosureCaption = (
+    <Text style={[styles.caption, { color: theme.textMuted }]}>
+      Purchase is completed on the partner website. Links may include affiliate tracking.
+    </Text>
+  );
+
+  const purchasePanel = (
+    <View style={[styles.purchasePanel, { backgroundColor: theme.surface1 }]}>
+      {disclosureCaption}
+      {partnerError ? (
+        <Text style={[styles.errorText, { color: theme.danger }]}>{partnerError}</Text>
+      ) : null}
+      {visitButton}
+    </View>
+  );
+
   const details = (
     <>
       <View style={styles.metaBlock}>
-        <Text style={[styles.brand, { color: theme.textMuted }]}>
-          {item.brand ? `${item.brand} · ${item.merchant.name}` : item.merchant.name}
-        </Text>
-        <Text style={[styles.title, { color: theme.textHeading }]}>{item.title}</Text>
-
-        <View style={styles.priceRow}>
-          <Text
-            style={[
-              styles.price,
-              {
-                color: item.availability.status === 'unknown' ? theme.textMuted : theme.textHeading,
-              },
-            ]}
-          >
-            {formattedPrice}
+        <View style={styles.identityBlock}>
+          <Text style={[styles.brand, { color: theme.textMuted }]}>
+            {item.brand ? `${item.brand} · ${item.merchant.name}` : item.merchant.name}
           </Text>
-          <AvailabilityBadge status={item.availability.status} />
+          <Text style={[styles.title, { color: theme.textHeading }]}>{item.title}</Text>
         </View>
 
-        <Text style={[styles.caption, { color: theme.textMuted }]}>{freshnessLabel}</Text>
+        <View style={styles.commerceBlock}>
+          <View style={styles.priceRow}>
+            <Text style={[styles.price, { color: unknownPrice ? theme.textMuted : theme.textHeading }]}>
+              {formattedPrice}
+            </Text>
+            {unknownPrice ? (
+              <Text style={[styles.caption, { color: theme.textMuted }]}>
+                Price may vary at the store
+              </Text>
+            ) : (
+              <AvailabilityBadge status={item.availability.status} />
+            )}
+          </View>
+          <Text style={[styles.caption, { color: theme.textMuted }]}>{freshnessLabel}</Text>
+        </View>
       </View>
 
       {marketNotice ? (
@@ -144,6 +259,7 @@ export function ProductDetailView({
                   key={variant.id}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
+                  hitSlop={{ top: 2, bottom: 2 }}
                   onPress={() => onSelectVariant(variant.id)}
                   style={[
                     styles.variantChip,
@@ -153,6 +269,13 @@ export function ProductDetailView({
                     },
                   ]}
                 >
+                  {selected ? (
+                    <SymbolView
+                      name={{ ios: 'checkmark', android: 'check', web: 'check' }}
+                      size={14}
+                      tintColor={theme.onAccentFill}
+                    />
+                  ) : null}
                   <Text
                     style={[
                       styles.variantText,
@@ -170,55 +293,14 @@ export function ProductDetailView({
 
       <Text style={[styles.description, { color: theme.textBody }]}>{item.description}</Text>
 
-      {similarItems.length > 0 ? (
-        <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>Similar items</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.similarRow}
-          >
-            {similarItems.map(({ item: sim, formattedPrice: simPrice }) => (
-              <Pressable
-                key={sim.productId}
-                accessibilityRole="button"
-                onPress={() => onOpenSimilar(sim.productId)}
-                style={[styles.similarCard, { backgroundColor: theme.surface1 }]}
-              >
-                <ProductVisual
-                  source={sim.imageSource}
-                  title={sim.title}
-                  aspectRatio={1}
-                  style={styles.similarImage}
-                />
-                <Text numberOfLines={2} style={[styles.similarTitle, { color: theme.textHeading }]}>
-                  {sim.title}
-                </Text>
-                <Text style={[styles.similarPrice, { color: theme.textBody }]}>{simPrice}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-      ) : null}
-
-      <Text style={[styles.caption, { color: theme.textMuted }]}>
-        Purchase is completed on the partner website. Links may include affiliate tracking.
-      </Text>
-
-      {wide ? (
-        <View style={styles.wideCta}>
-          {partnerError ? (
-            <Text style={[styles.errorText, { color: theme.danger }]}>{partnerError}</Text>
-          ) : null}
-          {visitButton}
-        </View>
-      ) : null}
+      {wide ? null : similarSection}
+      {wide ? purchasePanel : disclosureCaption}
     </>
   );
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingHorizontal: gutter }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Go back"
@@ -257,53 +339,37 @@ export function ProductDetailView({
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.scrollContent, wide ? styles.scrollWide : null]}>
-        <View style={wide ? styles.split : undefined}>
-          <View style={[styles.galleryBox, isUnavailable ? styles.dimmedVisual : undefined, wide ? styles.splitMedia : null]}>
-            <ProductVisual
-              source={activeSource}
-              title={item.title}
-              aspectRatio={null}
-              style={{ height: heroHeight }}
-            />
-            {gallery.length > 1 ? (
-              <View style={styles.galleryOverlay} pointerEvents="box-none">
-                <View style={styles.galleryDots}>
-                  {gallery.map((_, idx) => {
-                    const active = idx === activeImageIndex;
-                    return (
-                      <Pressable
-                        key={idx}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Image ${idx + 1} of ${gallery.length}`}
-                        onPress={() => onSelectImageIndex(idx)}
-                        style={styles.dotBtn}
-                      >
-                        <View
-                          style={[
-                            styles.dot,
-                            { backgroundColor: active ? theme.accentFill : brand.slate },
-                          ]}
-                        />
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <View style={[styles.galleryPill, { backgroundColor: theme.overlay }]}>
-                  <Text style={[styles.galleryText, { color: theme.textBody }]}>
-                    {activeImageIndex + 1}/{gallery.length}
-                  </Text>
-                </View>
-              </View>
-            ) : null}
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingHorizontal: gutter },
+          wide ? styles.scrollWide : null,
+        ]}
+      >
+        <View style={wide ? styles.split : styles.stackBody}>
+          <View
+            style={[
+              styles.galleryBox,
+              isUnavailable ? styles.dimmedVisual : null,
+              wide ? styles.splitMedia : null,
+            ]}
+          >
+            {galleryNode}
           </View>
 
           <View style={wide ? styles.splitBody : styles.stackBody}>{details}</View>
         </View>
+
+        {wide ? similarSection : null}
       </ScrollView>
 
       {wide ? null : (
-        <View style={[styles.footer, { borderTopColor: theme.divider, backgroundColor: theme.bg }]}>
+        <View
+          style={[
+            styles.footer,
+            { borderTopColor: theme.divider, backgroundColor: theme.bg, paddingHorizontal: gutter },
+          ]}
+        >
           {partnerError ? (
             <Text style={[styles.errorText, { color: theme.danger }]}>{partnerError}</Text>
           ) : null}
@@ -327,8 +393,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
+    paddingVertical: space.xs,
   },
   headerBtn: {
     width: touch.min,
@@ -338,15 +403,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scrollContent: {
-    paddingHorizontal: space.lg,
     paddingBottom: space.xxl,
     gap: space.lg,
     width: '100%',
-    maxWidth: 640,
+    maxWidth: FRAME_MAX,
     alignSelf: 'center',
   },
   scrollWide: {
-    maxWidth: 1040,
+    maxWidth: FRAME_MAX_WIDE,
   },
   split: {
     flexDirection: 'row',
@@ -401,11 +465,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dot: {
-    width: 8,
     height: 8,
     borderRadius: radius.pill,
   },
   metaBlock: {
+    gap: space.md,
+  },
+  identityBlock: {
+    gap: space.xs,
+  },
+  commerceBlock: {
     gap: space.xs,
   },
   brand: {
@@ -417,8 +486,8 @@ const styles = StyleSheet.create({
   priceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: space.xs,
+    gap: space.sm,
+    flexWrap: 'wrap',
   },
   price: {
     ...type.price,
@@ -447,13 +516,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: touch.gap,
+    rowGap: space.md,
   },
   variantChip: {
-    minHeight: 40,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.pill,
+    minHeight: 44,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
   },
   variantText: {
     ...type.label,
@@ -465,10 +537,13 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   similarCard: {
-    width: 140,
+    width: 144,
     borderRadius: radius.button,
     padding: space.sm,
     gap: space.xs,
+  },
+  similarCardWide: {
+    width: 176,
   },
   similarImage: {
     borderRadius: radius.input,
@@ -481,15 +556,15 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 20,
   },
-  wideCta: {
-    gap: space.xs,
-    marginTop: space.sm,
+  purchasePanel: {
+    borderRadius: radius.card,
+    padding: space.lg,
+    gap: space.md,
   },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: space.lg,
     paddingVertical: space.md,
-    gap: space.xs,
+    gap: space.sm,
   },
   errorText: {
     ...type.caption,

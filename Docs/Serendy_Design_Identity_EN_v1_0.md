@@ -2,7 +2,7 @@
 
 ## Visual Identity and Design Document for the Serendy App
 
-**Version:** 1.0 (English edition, translated from the Arabic v1.0)
+**Version:** 1.1 (English edition; section 7 and related items updated for Expo SDK 58)
 **Companion document:** `Serendy_MVP_Product_Blueprint_AR_v1_3.md` (referred to here as **MB**)
 **Prepared:** December 17, 2026
 **Purpose:** A single reference for color and design, used by the designer, the mobile engineer (React Native + Expo), and any coding agent building the interfaces, so that screens come out consistent and fast to decide on.
@@ -317,6 +317,7 @@ One Primary button per screen. Text weight 600, at Label or Body size.
 - Light: a black capsule behind the active icon, with Lime content.
 - The active tab is also identified by a filled icon and a heavier font weight, not color alone.
 - Maximum 4 tabs: Discover, Saved, Assistant (and Search if it is not placed at the top).
+- Implementation: a custom tab bar is needed to keep this spec on iOS 26+; see section 7.11 and decision D12.
 
 ### 6.5 Search and Voice (MB 5.4 and 5.5)
 
@@ -334,7 +335,7 @@ One Primary button per screen. Text weight 600, at Label or Body size.
 
 | State | Design |
 |---|---|
-| **Loading** | Skeleton in `surface2` shimmering toward `surface3`; static with Reduce Motion |
+| **Loading** | Nothing under 300 ms; an image placeholder always; a `surface2` skeleton only for the first feed load when it exceeds 300 to 500 ms; static with Reduce Motion (section 7.9) |
 | **Empty** | A line icon + Title + one line + one Primary button |
 | **Network error** | Icon + heading text in `danger` color only + a "Try again" button |
 | **Image failed** | `surface2` background + an image icon + the product name and price stay visible (MB 5.1) |
@@ -353,6 +354,8 @@ When a product is unsaved or any reversible action happens, a Snackbar appears a
 
 ## 7. Motion, Touch, and Gestures
 
+**Stack assumption (verified December 18, 2026):** Expo SDK 58 (React Native 0.88), New Architecture only, Reanimated 4.x with `react-native-worklets`, and Gesture Handler 3.x. SDK 59 is in beta and is not used. Ready-to-use tokens are in `motion.ts` (delivered with this document).
+
 ### 7.1 What the Swipe Means **[Open]**
 
 MB 4.3 asks for the direction semantics to be settled in design before building. The two options:
@@ -370,31 +373,124 @@ In both cases, discovery alone is not enough. One expert quoted in a Digiday rep
 - WCAG 2.2 requires a single-pointer alternative for any dragging movement (SC 2.5.7 Dragging Movements), and swipe accessibility guidance recommends visible buttons, 48 touch targets, and gaps of at least 8.
 - First run only: a one-time instructional hint (a light movement of the first card with short text), because hidden gestures are missed by new users.
 
-### 7.3 Starting Gesture Numbers
+### 7.3 Gesture Thresholds and Implementation
 
-Start with the common defaults in React Native libraries for this pattern: an activation threshold of about **30% of the screen dimension** and a velocity of about **800**, and render only two or three cards at a time. Then tune on real devices. **[Proposal]**
+**Starting numbers [Proposal]:** an activation threshold of about **30% of the screen dimension** and a velocity of about **800** (the common defaults of React Native swipe libraries, not a standard), rendering only two or three cards at a time. Tune on real devices.
 
-### 7.4 Motion Durations
+**Implementation notes (checked in the official docs):**
 
-| Event | Duration | Note |
-|---|---|---|
-| Button press | 80 to 120 ms | Scale to 0.97 |
-| Chip selection | About 150 ms | Color swap + icon |
-| Card exit after a swipe | 250 to 300 ms | Spring |
-| Screen transition | 250 to 300 ms | |
-| Skeleton | 1.2 to 1.5 s | Loop |
+- Gesture Handler 3 replaces the builder API with hooks: `usePanGesture({ onBegin, onActivate, onUpdate, onDeactivate, onFinalize, ... })`. The old `onStart` and `onEnd` became `onActivate` and `onDeactivate`.
+- In Gesture Handler 3, `GestureDetector` is a host view. Wrap the app root in `GestureHandlerRootView`.
+- Reanimated 4 moved worklet functions to `react-native-worklets`. `runOnJS` is deprecated; use `scheduleOnRN` from `react-native-worklets`. `useAnimatedGestureHandler` was removed.
+- With Expo SDK 54 and later, the Babel plugin is handled automatically by `babel-preset-expo`; do not edit `babel.config.js` for it.
+- Drive gestures with shared values (`useSharedValue`), never React state.
+- A working sketch of the Discover card is at the end of `motion.ts`. Check the event field names (`translationY`, `velocityY`) against the installed types, since I could not confirm `velocityY` in the Gesture Handler 3 docs.
 
-Implement motion with `transform` and `opacity` only, running on the UI thread through Reanimated and Gesture Handler. That is what Expo app case studies rely on to reach 60fps.
+### 7.4 Motion Durations and Easing
+
+Values are the Material 3 motion tokens (50 ms steps: short 50 to 200, medium 250 to 400, long 450 to 600). **[Proposal]**
+
+| Event | Token | Duration | Easing |
+|---|---|---|---|
+| Button press | short2 | 100 ms | standard; scale to 0.97 |
+| Chip or toggle selection | short3 | 150 ms | standard |
+| Small elements (badges, icons) | short4 | 200 ms | standard |
+| Enter (card, content) | medium2 | 300 ms | emphasized decelerate |
+| Exit | short4 | 200 ms | emphasized accelerate (exits are shorter than enters) |
+| Bottom sheet | medium3 | 350 ms | emphasized decelerate |
+| Screen transition | medium4 | 400 ms | emphasized decelerate |
+| Image placeholder fade | short4 | 200 ms | (expo-image `transition`) |
+| Skeleton shimmer | — | 1.2 to 1.5 s loop | linear |
+
+Any routine UI motion longer than about 500 ms should be reviewed. Easing curves: standard `cubic-bezier(0.2, 0, 0, 1)`, emphasized decelerate `(0.05, 0.7, 0.1, 1)`, emphasized accelerate `(0.3, 0, 0.8, 0.15)`.
+
+Implement motion with `transform` and `opacity` only, on the UI thread through Reanimated.
 
 ### 7.5 Reduce Motion
 
 When the user enables reduced motion in the system: replace motion with a fade of no more than 150 ms, stop the shimmer, and remove any parallax or visual shaking.
 
-### 7.6 Haptics
+In code: Reanimated provides the `useReducedMotion` hook, and its animations accept a `reduceMotion` option that defaults to following the system setting. **[Open]** I did not verify what the default does to springs in practice, so test it on a device and decide whether to override it per animation. `useMotion()` in `motion.ts` caps durations at 150 ms.
 
-- **Yes:** Light on save and unsave, on voice recording start/stop, and a gentle notification on error.
-- **No:** on every tap or every swipe. Overuse destroys the meaning (a common practice in Expo guides).
-- Never make any information depend on vibration alone.
+### 7.6 Haptics (expo-haptics)
+
+- **Yes:** Save and unsave, chip selection, voice recording start and stop, and a gentle error notification.
+- **No:** every tap or every swipe. Overuse destroys the meaning.
+- **Never carry information by vibration alone.** The Expo docs state that on iOS the Taptic Engine does nothing in Low Power Mode, when the user disabled it, while the camera is active, or **while dictation is active**, so a haptic at voice start may not fire.
+- On Android, prefer `performAndroidHapticsAsync` over the Vibrator-based calls (it does not need the `VIBRATE` permission, according to the docs).
+
+| Moment | iOS | Android |
+|---|---|---|
+| Save / Unsave | `impactAsync(Light)` | `AndroidHaptics.Toggle_On` / `Toggle_Off` |
+| Chip selection | `selectionAsync()` | `selectionAsync()` |
+| Error | `notificationAsync(Error)` | `AndroidHaptics.Reject` |
+| Voice start / stop | `impactAsync(Light)` | `AndroidHaptics.Gesture_Start` / `Gesture_End` |
+
+For custom patterns later, the Expo docs point to the Pulsar haptics SDK. Not needed for the MVP.
+
+### 7.7 What "Smooth" Means: Targets and Why
+
+| Measure | Value | Source |
+|---|---|---|
+| Feels like direct manipulation | under 0.1 s | Nielsen Norman Group |
+| Flow of thought stays uninterrupted | up to 1 s | Nielsen Norman Group |
+| Attention is lost | around 10 s | Nielsen Norman Group |
+| Frame budget at 60 / 90 / 120 Hz | about 16.7 / 11 / 8 ms | Android developer docs |
+| Slow frame / frozen frame | over 16 ms / over 700 ms | Android vitals |
+| Business signal | 0.1 s faster mobile site, +8.4% retail conversion | Deloitte for Google, 2019 |
+
+Notes: The Deloitte study measured mobile website load speed, not animation, and is observational, so treat it as direction only. Apple's "Designing Fluid Interfaces" talk adds that fluidity is more than frame rate: a fluid interface is **responsive, interruptible, and redirectable**, and hidden delays and timers are the enemy. For Serendy, swipe is the core action and repeats dozens of times per session, so any stutter is felt more here than anywhere else.
+
+**Gesture principles [Proposal]:**
+
+1. **Never lock input during an animation.** A new swipe is accepted at once.
+2. **Interruptible:** the user can grab the card mid-motion, and it continues from where it is (store the start offset on `onActivate`).
+3. **Redirectable:** on release, pass the finger's velocity into the spring (`velocity` option) so motion continues naturally.
+4. **No hidden timers** before a response to touch. The visual response to touch-down should land in the next frame.
+
+### 7.8 Springs
+
+Reanimated 4's `withSpring` has two modes: physics (`stiffness`, `damping`, `mass`) and duration-based (`duration`, `dampingRatio`). The `duration` is **perceptual and the real duration is about 1.5 times it**, so a `duration` of 240 gives roughly 360 ms. Library defaults for reference: physics `damping 120, stiffness 900, mass 4`; duration-based `550` with `dampingRatio 1`.
+
+| Preset | Config | Use |
+|---|---|---|
+| `settle` | `duration 240, dampingRatio 1` | Return to rest, no bounce |
+| `snappy` | `duration 220, dampingRatio 0.9, overshootClamping` | Card leaving the screen |
+| `playful` | `duration 320, dampingRatio 0.6` | The Save heart moment only |
+
+Apple's SwiftUI presets (duration 0.5 s; bounce 0, 0.15, and 0.3 for smooth, snappy, and bouncy) are a useful reference for how much bounce feels right, but Apple's bounce scale is **not** the same scale as Reanimated's `dampingRatio`. Treat our values as starting points and tune on devices. **[Proposal]**
+
+### 7.9 Loading and Perceived Speed
+
+| Wait | Treatment |
+|---|---|
+| Under about 300 ms | Show nothing (delay any indicator by 300 to 500 ms) |
+| Image loading | Always a Blurhash/ThumbHash or `surface2` placeholder with a 200 ms fade |
+| First feed load, over about 500 ms | Skeleton in `surface2`, static with Reduce Motion |
+| 2 to 10 s | Spinner or skeleton with a clear label |
+| Over 10 s | A progress indicator with an estimate and a way to cancel |
+
+The evidence on skeleton screens is mixed: Nielsen Norman Group recommends them for full-page loads, while another study found them performing worse than spinners. Do not treat them as a fixed rule; test on a real device.
+
+### 7.10 Performance Rules for Expo
+
+1. Animate only on the UI thread through Reanimated worklets. Never read shared values on the JS thread, and memoize gesture objects.
+2. Use `expo-image` for product images (details in 8.1).
+3. Use FlashList v2 for the Saved grid and Search results. It is JavaScript-only, built for the New Architecture, needs no size estimates, and recycles views. The Discover card is a single view and does not need it.
+4. Test on **release builds**, not development mode (FlashList's docs warn that dev mode looks slower).
+5. Test on one low-end Android device and one 120 Hz device. Reanimated's docs mention an option to enable 120 fps.
+6. Measurement: Perf Monitor on devices, Android vitals after publishing, and Expo Observe for startup, navigation, errors, and crashes. Observe in SDK 59 beta adds hangs, ANRs, and long tasks. I did not see frame-rate metrics in it.
+7. Use a **development build**, not Expo Go. Expo's own upgrade guide says production apps should use development builds, and the new Expo Go supports only one SDK at a time (the store version for SDK 58 was announced as coming a few weeks after the October 15 release; I did not confirm it shipped).
+
+### 7.11 Tab Bar and Native Navigation **[Open, D12]**
+
+Expo Router's `NativeTabs` gives system-native tabs (smoother and closer to platform feel), but customization is limited. From the docs:
+
+- Available: `tintColor`, `iconColor` (default and selected), `labelStyle`, badge colors; `indicatorColor` works on Android and Web only.
+- `backgroundColor` and `blurEffect` have **no effect on iOS 26 and later**, where the system draws the tab bar background (Liquid Glass).
+- Liquid Glass adapts its colors to light or dark content behind it, so the selected icon color must use `DynamicColorIOS` or `PlatformColor`. A fixed Lime icon on a light glass background would fail contrast (1.18:1).
+
+So `NativeTabs` cannot reproduce our spec (black bar with a Lime active tab in dark, black capsule with Lime content in light) on iOS 26+. Options: a custom JavaScript tab bar that keeps the brand and the contrast guarantees (my recommendation for the MVP), or `NativeTabs` with a neutral black/white tint where the brand appears elsewhere.
 
 ---
 
@@ -402,8 +498,9 @@ When the user enables reduced motion in the system: replace motion with a fade o
 
 ### 8.1 Loading **[Proposal]**
 
-- Use `expo-image` (caching, placeholder, a 200 ms fade transition) instead of the base `Image`.
-- The placeholder is a Blurhash or a dominant color from the catalog, otherwise `surface2`.
+- Use `expo-image` instead of the base `Image`. Per the Expo docs it supports BlurHash and ThumbHash placeholders, transitions between images (the `transition` prop takes milliseconds), `contentFit` (default `cover`), and disk and memory caching, and it is included in Expo Go.
+- Pass `placeholder` (a Blurhash or ThumbHash from the catalog, otherwise a `surface2` background) and `transition={200}`.
+- Caching gotcha: with the default disk cache, the image cache does not follow the response's `Cache-Control` or `Expires` headers. If a partner replaces an image at the same URL, the old one may stay. Use versioned image URLs or set `cachePolicy` deliberately.
 - Always set image dimensions to avoid layout jumps, and prefetch the next two or three cards (MB 9.1).
 - Card ratio is 4:5 (one of the common ratios for swipe cards built on product feeds, alongside 1:1).
 
@@ -440,11 +537,11 @@ Add a horizontal "Similar items" row on the detail page. Baymard's research on s
 | Element contrast | 3:1 for icons, field borders, and states (WCAG 1.4.11) |
 | Focus | A clear 2px ring with a contrast of 3:1 or more |
 | Color alone | Forbidden for state; add an icon, text, or shape (WCAG 1.4.1) |
-| Touch size | 44pt iOS and 48dp Android, with an 8 gap |
+| Touch size | 44pt iOS and 48dp Android, with an 8 gap. These are platform recommendations; the WCAG 2.2 AA minimum is only 24×24 CSS px (SC 2.5.8) and 44 is AAA (SC 2.5.5). We keep 44/48 |
 | Dragging alternative | Visible buttons for every gesture (SC 2.5.7) |
 | Screen reader | `accessibilityLabel` and `accessibilityRole` on every icon; the save button announces its state ("Save product" / "Remove from saved"); the card is read as one unit: name, brand, price, store |
 | Text scaling | Layout intact up to 200% |
-| Reduce Motion | Honor the system setting (section 7.5) |
+| Reduce Motion | Honor the system setting (section 7.5); use Reanimated's `useReducedMotion` |
 | Flashing | No more than 3 times per second |
 | Voice | A text alternative always (text search and editing after transcription) |
 | Lime | Never alone carries any information; contrast is computed above |
@@ -637,6 +734,8 @@ export const type = {
 
 Usage rules: no raw HEX in components, only `useTheme()`. Any new color goes through this file after approval.
 
+Motion tokens (durations, easing, springs, gesture values, haptics, and a Discover card sketch) live in `theme/motion.ts`, delivered as a separate file.
+
 ---
 
 ## 13. Common Mistakes to Avoid
@@ -690,7 +789,32 @@ Drawn from designer discussions and practitioner articles (section 14).
 | RTL | [Translated: RTL mistakes](https://translated.com/resources/arabic-rtl-market-localization-mistakes) | Article | Mirroring is not a simple flip, and numerals and media stay LTR | 10.2 |
 | RTL in RN | [DEV: Arabic app with Expo](https://dev.to/ahmedashourdev/what-i-learned-shipping-a-fully-rtl-arabic-app-with-react-native-and-expo-f14) | Developer experience | LTR-first styles with logical properties, and check RTL only where the engine does not mirror | 10.4 |
 
-**What I did not verify:** the serendy.ai site itself (the colors come from the owner), and the site's fonts, shapes, and logo, and any original internal Serendy design. This document builds an MVP identity from the confirmed values only, and does not claim to match Serendy's original design.
+### Motion and Expo Sources (added in v1.1)
+
+| Topic | Source | Type | Takeaway (in our words) | Applied in |
+|---|---|---|---|---|
+| Response limits | [Nielsen Norman Group: Response Times](https://www.nngroup.com/videos/3-response-time-limits-interaction-design/) | Research | Roughly 0.1 s, 1 s, and 10 s are the thresholds for direct feel, uninterrupted flow, and lost attention | 7.7 |
+| Fluid interfaces | [Apple WWDC18 803: Designing Fluid Interfaces](https://developer.apple.com/wwdc18/803) | Official talk | Fluid means responsive, interruptible, redirectable, and beyond frame rate | 7.7 |
+| Frame budget | [Android vitals: Slow rendering](https://developer.android.com/google/play/vitals/render) | Official docs | Over 16 ms is a slow frame, over 700 ms is frozen | 7.7 |
+| Frame budget | [Android Developers Blog: High refresh rate](https://android-developers.googleblog.com/2020/04/high-refresh-rate-rendering-on-android.html) | Official blog | About 11 ms at 90 Hz and 8 ms at 120 Hz | 7.7 |
+| Business signal | [web.dev: Milliseconds make millions](https://web.dev/case-studies/milliseconds-make-millions) | Study for Google | 0.1 s faster mobile site raised retail conversion; web load speed, observational | 7.7 |
+| Duration and easing tokens | [Material 3 motion tokens, as generated in Flutter](https://flutter.googlesource.com/mirrors/flutter/+/adc7dfe87ebc5ff6cb6ceb786efaa83058fdc1a1/dev/tools/gen_defaults/lib/motion_template.dart) and several libraries | Secondary | 50 ms steps from 50 to 1000 ms and the standard and emphasized curves | 7.4 |
+| Springs | [Reanimated: withSpring](https://docs.swmansion.com/react-native-reanimated/docs/animations/withSpring/) | Official docs | Two modes; `duration` is perceptual (about 1.5x real); default `reduceMotion` follows the system | 7.5, 7.8 |
+| Springs | [Apple WWDC23 10158: SwiftUI animation presets](https://developer.apple.com/la/videos/play/wwdc2023/10158/) | Official docs | Preset durations of 0.5 s and bounce values of 0, 0.15, and 0.3 | 7.8 |
+| Reanimated 4 | [Reanimated: migration from 3.x](https://docs.swmansion.com/react-native-reanimated/docs/unreleased/guides/migration-from-3.x/) | Official docs | Worklet functions moved to `react-native-worklets`; `runOnJS` is deprecated for `scheduleOnRN`; `useAnimatedGestureHandler` removed | 7.3 |
+| Gestures | [Gesture Handler: Upgrading to 3](https://docs.swmansion.com/react-native-gesture-handler/docs/guides/upgrading-to-3) | Official docs | Hook API (`usePanGesture`), renamed callbacks, `GestureDetector` as a host view | 7.3 |
+| Gestures | [Gesture Handler: Gesture animation](https://docs.swmansion.com/react-native-gesture-handler/docs/fundamentals/gesture-animation/) | Official docs | Pan hook example driving Reanimated shared values | 7.3 |
+| Expo status | [Expo SDK 58 release](https://expo.dev/changelog/sdk-58) and [SDK 59 beta](https://expo.dev/changelog/sdk-59-beta) | Official changelog | SDK 58 (RN 0.88) released October 15, 2026; SDK 59 beta (RN 0.89) bumps Reanimated to 4.7 to 4.8 | 7 intro |
+| New Architecture | [Expo SDK 55](https://expo.dev/changelog/sdk-55) and [SDK 54](https://expo.dev/changelog/sdk-54) | Official changelog | Legacy Architecture dropped in SDK 55; Reanimated 4 and FlashList v2 need the New Architecture | 7 intro |
+| Development builds | [Expo: How to upgrade to SDK 58](https://expo.dev/blog/how-to-upgrade-to-sdk-58) | Official blog | New Expo Go supports one SDK; production apps should use development builds | 7.10 |
+| Images | [Expo Image docs](https://docs.expo.dev/versions/v55.0.0/sdk/image/) | Official docs | BlurHash/ThumbHash, transitions, caching that ignores Cache-Control | 8.1 |
+| Haptics | [Expo Haptics docs (SDK 58)](https://docs.expo.dev/versions/v58.0.0/sdk/haptics.md) | Official docs | iOS conditions where haptics do nothing; Android method; the available enums | 7.6 |
+| Lists | [FlashList v2](https://github.com/shopify/flash-list) and [migration guide](https://shopify.github.io/flash-list/docs/v2-migration) | Official docs | JS-only, New Architecture only, no size estimates, masonry | 7.10 |
+| Tabs | [Expo Router Native tabs](https://docs.expo.dev/versions/latest/sdk/router/native-tabs/) and [guide](https://docs.expo.dev/router/advanced/native-tabs/) | Official docs | Available color props; no background control on iOS 26+; adaptive Liquid Glass | 7.11 |
+| Loading | [Nielsen Norman Group: Skeleton screens](https://nngroup.com/articles/skeleton-screens/) | Research | Skeletons for full-page loads; none needed under 1 s | 7.9 |
+| Touch targets | [W3C: Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum) | Official standard | AA minimum is 24×24 CSS px | 9 |
+
+**What I did not verify:** the serendy.ai site itself (the colors come from the owner), and the site's fonts, shapes, and logo, and any original internal Serendy design. This document builds an MVP identity from the confirmed values only, and does not claim to match Serendy's original design. For the motion section also not verified: the official Material 3 site itself (values come from the Flutter token generator and libraries that agree), the `Easing.bezier` signature, the `velocityY` field name in Gesture Handler 3 events, what `ReduceMotion.System` does to springs in practice, whether the store version of Expo Go for SDK 58 has shipped, and any real device measurement.
 
 ---
 
@@ -709,6 +833,9 @@ Drawn from designer discussions and practitioner articles (section 14).
 | D9 | Logo, app icon, and splash screen | Not available to me | Send the original files; my suggestion is a black ground with a Lime mark |
 | D10 | Affiliate disclosure wording | — | Legal review per market |
 | D11 | Language of the internal demo | LTR or RTL | Settling this decides RTL testing priority |
+| D12 | Tab bar implementation | Custom JS tab bar, or Expo Router `NativeTabs` with a neutral tint | Custom bar for the MVP (keeps the brand and contrast); test `NativeTabs` on a real iOS 26+ device before deciding |
+| D13 | Expo workflow | Development build, or Expo Go | Development build (Expo's own recommendation for production apps) |
+| D14 | Advanced haptics | `expo-haptics` only, or add the Pulsar SDK | `expo-haptics` for the MVP |
 
 ---
 
@@ -728,11 +855,18 @@ Drawn from designer discussions and practitioner articles (section 14).
 - [ ] Tested in RTL (or documented as deferred).
 - [ ] Tested in both dark and light modes.
 - [ ] Scrolling tested on a real OLED device (iPhone and Samsung).
+- [ ] Tested on a release build, not development mode.
+- [ ] Tested on a low-end Android device and a 120 Hz device.
+- [ ] Animations use only `transform` and `opacity`, on the UI thread, with shared values.
+- [ ] Input is never locked during an animation, and a card can be grabbed mid-motion.
+- [ ] Haptics never carry information alone.
 
 ---
 
 ## Revision Log
 
 **Version 1.0 (December 17, 2026):** First release. Adopted the four owner-confirmed colors, derived the shades by documented rules and computed contrast with the WCAG formula, tied the design to the MB screens, added a research summary from practitioner communities and official guidance, and listed 11 open decisions. This English edition is a translation of the Arabic v1.0, with the light-mode `surface1` value corrected to `#F1F4F8` (it was `#F0F4F8` because of a rounding difference).
+
+**Version 1.1 (December 18, 2026):** Rewrote section 7 for Expo SDK 58 after reviewing the official docs (Reanimated 4, Gesture Handler 3, expo-haptics, Native Tabs, expo-image, FlashList v2). Added Material 3 duration and easing tokens, spring presets, gesture principles, loading rules, performance rules, and the tab bar decision. Clarified touch target sizes against WCAG. Added decisions D12 to D14, new checklist items, and the `motion.ts` file.
 
 *End of document.*

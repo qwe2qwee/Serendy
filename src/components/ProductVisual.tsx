@@ -3,7 +3,7 @@ import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { radius, useTheme } from '@/theme';
+import { motion, radius, useTheme } from '@/theme';
 
 interface ProductVisualProps {
   source?: ImageProps['source'] | null;
@@ -51,7 +51,7 @@ export function ProductVisual({
           source={resolved}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
-          transition={200}
+          transition={motion.placeholderFade.duration}
           onError={() => setHasError(true)}
           accessibilityLabel={title}
         />

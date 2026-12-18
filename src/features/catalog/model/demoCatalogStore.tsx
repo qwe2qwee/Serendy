@@ -21,7 +21,7 @@ import {
 } from '@/features/catalog/model/demoImages';
 import { mapFeedCardDtoToDomain } from '@/features/discover/model/discoverMapper';
 import { trackEvent } from '@/lib/analytics';
-import { triggerLightHaptic } from '@/lib/haptics';
+import { haptic } from '@/theme';
 import type { AvailabilityStatus, FeedCardItem } from '@/types/product';
 
 export interface DemoProductDetail extends FeedCardItem {
@@ -51,6 +51,8 @@ interface DemoCatalogContextValue {
   items: DemoProductDetail[];
   feedItems: DemoProductDetail[];
   savedIds: Set<string>;
+  /** Saved product ids ordered by most recently saved first (DI 11 / MB 5.8). */
+  savedOrder: string[];
   market: MarketOption;
   session: DemoSessionState;
   setMarketCountry: (country: MarketCountry) => void;
@@ -67,6 +69,20 @@ interface DemoCatalogContextValue {
 const DemoCatalogContext = createContext<DemoCatalogContextValue | null>(null);
 
 const REFERENCE_NOW_MS = Date.parse('2026-12-17T20:00:00Z');
+
+/**
+ * Seed save timestamps for the demo's preset saved items while preserving their
+ * catalog order on first paint: the first saved item receives the newest stamp so
+ * the descending "most recently saved first" sort keeps its original position.
+ */
+function createInitialSavedAt(): Record<string, number> {
+  const timestamps: Record<string, number> = {};
+  const presetSaved = DEMO_CATALOG;
+  presetSaved.forEach((dto, index) => {
+    timestamps[dto.product_id] = presetSaved.length - index;
+  });
+  return timestamps;
+}
 
 function mapDetailDto(dto: DemoProductDetailDto, isSaved: boolean): DemoProductDetail {
   const card = mapFeedCardDtoToDomain(dto, DEMO_FRESHNESS_TTL_MS, REFERENCE_NOW_MS);
@@ -100,8 +116,9 @@ function mapDetailDto(dto: DemoProductDetailDto, isSaved: boolean): DemoProductD
  */
 export function DemoCatalogProvider({ children }: { children: ReactNode }) {
   const [savedIds, setSavedIds] = useState<Set<string>>(
-    () => new Set(DEMO_CATALOG.filter((p) => p.saved).map((p) => p.product_id)),
+    () => new Set(DEMO_CATALOG.map((p) => p.product_id)),
   );
+  const [savedAt, setSavedAt] = useState<Record<string, number>>(() => createInitialSavedAt());
   const [marketCountry, setMarketCountry] = useState<MarketCountry>('FR');
   const [session, setSession] = useState<DemoSessionState>({
     isAnonymous: true,
@@ -127,6 +144,15 @@ export function DemoCatalogProvider({ children }: { children: ReactNode }) {
     [items],
   );
 
+  // DI 11 / MB 5.8: Saved Items show the most recently saved first.
+  const savedOrder = useMemo(
+    () =>
+      Object.entries(savedAt)
+        .sort(([, a], [, b]) => b - a)
+        .map(([productId]) => productId),
+    [savedAt],
+  );
+
   const setSaved = useCallback((productId: string, saved: boolean) => {
     setSavedIds((prev) => {
       const next = new Set(prev);
@@ -137,10 +163,21 @@ export function DemoCatalogProvider({ children }: { children: ReactNode }) {
       }
       return next;
     });
+    setSavedAt((prev) => {
+      if (saved) {
+        return { ...prev, [productId]: Date.now() };
+      }
+      if (!(productId in prev)) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
     if (saved) {
       trackEvent('product_saved', { product_id: productId });
     }
-    void triggerLightHaptic();
+    void haptic.save(saved);
   }, []);
 
   const toggleSave = useCallback(
@@ -183,6 +220,7 @@ export function DemoCatalogProvider({ children }: { children: ReactNode }) {
 
   const resetDemoAccount = useCallback(() => {
     setSavedIds(new Set());
+    setSavedAt({});
     setSession({
       isAnonymous: true,
       ageConfirmed: false,
@@ -196,6 +234,7 @@ export function DemoCatalogProvider({ children }: { children: ReactNode }) {
       items,
       feedItems,
       savedIds,
+      savedOrder,
       market,
       session,
       setMarketCountry,
@@ -212,6 +251,7 @@ export function DemoCatalogProvider({ children }: { children: ReactNode }) {
       items,
       feedItems,
       savedIds,
+      savedOrder,
       market,
       session,
       toggleSave,
