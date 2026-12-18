@@ -3,7 +3,7 @@
 ## Visual Identity and Design Document for the Serendy App
 
 **Version:** 1.1 (English edition; section 7 and related items updated for Expo SDK 58)
-**Companion document:** `Serendy_MVP_Product_Blueprint_AR_v1_3.md` (referred to here as **MB**)
+**Companion document:** `Serendy_MVP_Product_Blueprint_EN_v1.3.md` (referred to here as **MB**)
 **Prepared:** December 17, 2026
 **Purpose:** A single reference for color and design, used by the designer, the mobile engineer (React Native + Expo), and any coding agent building the interfaces, so that screens come out consistent and fast to decide on.
 **Covers:** Color, typography, spacing and shape, components, motion and gestures, imagery, accessibility, RTL, screen wireframes, and a copy-ready design tokens file.

@@ -40,9 +40,9 @@ Follow strict **MVVM** separation with **Expo Router** (`src/app/`):
 - **`src/lib/`:** Supabase client, `app_config`, `keyboard.tsx` (`AppKeyboardProvider` & `react-native-keyboard-controller` wrappers), layout (`useIsWideWeb`), analytics batching, and localization (`Intl.NumberFormat`).
 - **`src/types/`:** Shared TypeScript contracts aligned with backend `*_v1` payloads.
 - **Reference Docs (`Docs/`):** Source of truth before building features (do not duplicate their contents here):
-  - Product scope & UX: `Docs/Serendy_MVP_Product_Blueprint_AR_v1.3.md`
-  - Backend contract, schema & RLS: `Docs/Serendy_Backend_Blueprint_AR.md`
-  - Visual identity & tokens: `Docs/Serendy_Design_Identity_AR_v1_0.md`
+  - Product scope & UX: `Docs/Serendy_MVP_Product_Blueprint_EN_v1.3.md`
+  - Backend contract, schema & RLS: `Docs/Serendy_Backend_Blueprint_EN.md`
+  - Visual identity & tokens: `Docs/Serendy_Design_Identity_EN_v1_0.md`
 
 ## Product, Backend & Security Rules
 
