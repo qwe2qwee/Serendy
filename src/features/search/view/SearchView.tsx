@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { AvailabilityBadge } from '@/components/AvailabilityBadge';
+import { LoadMoreFooter } from '@/components/LoadMoreFooter';
 import { ProductVisual } from '@/components/ProductVisual';
 import {
   PRICE_FILTER_OPTIONS,
@@ -289,6 +290,9 @@ export function SearchView({
   onlyAvailable,
   hasActiveFilters,
   results,
+  totalCount,
+  hasMore,
+  onEndReached,
   onChangeQuery,
   onSelectCategory,
   onSelectMerchant,
@@ -464,13 +468,16 @@ export function SearchView({
             priceFilter={priceFilter}
             selectedMerchant={selectedMerchant}
             merchants={merchants}
-            resultCount={results.length}
+            resultCount={totalCount}
             onToggleAvailable={onToggleAvailable}
             onSelectPriceFilter={onSelectPriceFilter}
             onSelectMerchant={onSelectMerchant}
           />
         }
         ListEmptyComponent={<SearchEmptyState onClearFilters={onClearFilters} />}
+        ListFooterComponent={hasMore ? <LoadMoreFooter /> : null}
+        onEndReached={onEndReached}
+        onEndReachedThreshold={0.5}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets

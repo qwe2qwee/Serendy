@@ -10,11 +10,15 @@ export interface SavedProductCard {
 }
 
 export interface SavedViewModel {
-  /** Live cards (available + price-unknown) shown in the main grid. */
+  /** Current page of live cards (available + price-unknown) shown in the main grid. */
   availableCards: SavedProductCard[];
   /** Sold-out cards grouped into the bottom "Unavailable" section (MB 5.8). */
   unavailableCards: SavedProductCard[];
   savedCount: number;
+  /** True while more live cards remain beyond the current page. */
+  hasMore: boolean;
+  /** Reveals the next page; wired to FlashList's `onEndReached`. */
+  onEndReached: () => void;
   /** Persisted grid scroll offset, restored on mount so returning keeps the position (MB 5.2). */
   initialScrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
@@ -26,6 +30,9 @@ export interface SavedViewModel {
 }
 
 const SNACKBAR_TIMEOUT_MS = 4000;
+
+/** Live cards revealed per page; further pages load on scroll once the backend pages (audit #2). */
+const SAVED_PAGE_SIZE = 20;
 
 /** ViewModel for Saved Items (MB 5.8, DI 6.8) with auto-dismiss undo snackbar. */
 export function useSavedViewModel(): SavedViewModel {
@@ -82,6 +89,22 @@ export function useSavedViewModel(): SavedViewModel {
     return { availableCards: available, unavailableCards: unavailable };
   }, [cards]);
 
+  // Pagination scaffold (UX audit #2): the demo catalog holds 6 items, so `hasMore`
+  // stays false and the grid is unchanged — the wiring is ready for paged results.
+  const [visibleCount, setVisibleCount] = useState(SAVED_PAGE_SIZE);
+  const visibleAvailableCards = useMemo(
+    () => (visibleCount >= availableCards.length ? availableCards : availableCards.slice(0, visibleCount)),
+    [availableCards, visibleCount],
+  );
+  const hasMore = visibleCount < availableCards.length;
+  const onEndReached = useCallback(() => {
+    setVisibleCount((count) =>
+      count < availableCards.length
+        ? Math.min(count + SAVED_PAGE_SIZE, availableCards.length)
+        : count,
+    );
+  }, [availableCards.length]);
+
   const onRemoveSaved = useCallback(
     (productId: string, title: string) => {
       setSaved(productId, false);
@@ -110,9 +133,11 @@ export function useSavedViewModel(): SavedViewModel {
   }, [router]);
 
   return {
-    availableCards,
+    availableCards: visibleAvailableCards,
     unavailableCards,
     savedCount: cards.length,
+    hasMore,
+    onEndReached,
     initialScrollOffset: savedScrollOffset,
     onScrollOffsetChange,
     undoCandidateTitle: undoTarget?.title ?? null,

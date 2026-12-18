@@ -19,6 +19,9 @@ export const PRICE_FILTER_OPTIONS: { key: PriceFilterKey; label: string; max?: n
   { key: 'under_120', label: 'Under 120', max: 120 },
 ];
 
+/** Results revealed per page; further pages load on scroll once the backend pages (audit #2). */
+const SEARCH_PAGE_SIZE = 20;
+
 export interface SearchViewModel {
   query: string;
   categories: string[];
@@ -28,7 +31,14 @@ export interface SearchViewModel {
   priceFilter: PriceFilterKey;
   onlyAvailable: boolean;
   hasActiveFilters: boolean;
+  /** The current page of results (a prefix of all matches). */
   results: SearchResultRow[];
+  /** Total matches across all pages, shown in the result counter. */
+  totalCount: number;
+  /** True while more matches remain beyond the current page. */
+  hasMore: boolean;
+  /** Reveals the next page; wired to FlashList's `onEndReached`. */
+  onEndReached: () => void;
   onChangeQuery: (value: string) => void;
   onSelectCategory: (category: string | null) => void;
   onSelectMerchant: (merchant: string | null) => void;
@@ -105,6 +115,31 @@ export function useSearchViewModel(initialQuery?: string): SearchViewModel {
       }));
   }, [items, market.locale, onlyAvailable, priceFilter, query, selectedCategory, selectedMerchant]);
 
+  // Pagination scaffold (UX audit #2): keep a page window over the full match set.
+  // The demo catalog holds 6 items, so `hasMore` stays false and nothing changes
+  // visually — the wiring is ready for the paged `*_v1` results later.
+  const [visibleCount, setVisibleCount] = useState(SEARCH_PAGE_SIZE);
+  const filterSignature = `${query}\u0000${selectedCategory ?? ''}\u0000${selectedMerchant ?? ''}\u0000${priceFilter}\u0000${onlyAvailable ? '1' : '0'}`;
+  const [prevFilterSignature, setPrevFilterSignature] = useState(filterSignature);
+  if (filterSignature !== prevFilterSignature) {
+    // A new query/filter set starts from the first page.
+    setPrevFilterSignature(filterSignature);
+    setVisibleCount(SEARCH_PAGE_SIZE);
+  }
+
+  const visibleResults = useMemo(
+    () => (visibleCount >= results.length ? results : results.slice(0, visibleCount)),
+    [results, visibleCount],
+  );
+
+  const hasMore = visibleCount < results.length;
+
+  const onEndReached = useCallback(() => {
+    setVisibleCount((count) =>
+      count < results.length ? Math.min(count + SEARCH_PAGE_SIZE, results.length) : count,
+    );
+  }, [results.length]);
+
   const activeFiltersCount =
     (selectedCategory ? 1 : 0) +
     (selectedMerchant ? 1 : 0) +
@@ -167,7 +202,10 @@ export function useSearchViewModel(initialQuery?: string): SearchViewModel {
     priceFilter,
     onlyAvailable,
     hasActiveFilters,
-    results,
+    results: visibleResults,
+    totalCount: results.length,
+    hasMore,
+    onEndReached,
     onChangeQuery: setQuery,
     onSelectCategory: setSelectedCategory,
     onSelectMerchant: setSelectedMerchant,

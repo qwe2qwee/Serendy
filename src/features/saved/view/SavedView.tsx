@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { AvailabilityBadge } from '@/components/AvailabilityBadge';
+import { LoadMoreFooter } from '@/components/LoadMoreFooter';
 import { ProductVisual } from '@/components/ProductVisual';
 import type { SavedProductCard, SavedViewModel } from '@/features/saved/viewmodel/useSavedViewModel';
 import { enterPreset, imageChrome, radius, space, touch, type, useMotion, useTheme } from '@/theme';
@@ -130,6 +131,8 @@ export function SavedView({
   availableCards,
   unavailableCards,
   savedCount,
+  hasMore,
+  onEndReached,
   initialScrollOffset,
   onScrollOffsetChange,
   undoCandidateTitle,
@@ -215,7 +218,16 @@ export function SavedView({
         ListEmptyComponent={
           savedCount === 0 ? <SavedEmptyState onGoToDiscover={onGoToDiscover} /> : null
         }
-        ListFooterComponent={unavailableSection}
+        ListFooterComponent={
+          unavailableSection || hasMore ? (
+            <>
+              {unavailableSection}
+              {hasMore ? <LoadMoreFooter /> : null}
+            </>
+          ) : null
+        }
+        onEndReached={onEndReached}
+        onEndReachedThreshold={0.5}
       />
 
       {undoCandidateTitle ? (
