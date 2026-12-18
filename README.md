@@ -81,18 +81,57 @@ src/
 
 ## 🚀 Getting Started
 
+### Prerequisites
+
+- **Node.js 18+** (recommended 20 LTS)
+- **npm** (bundled with Node)
+- For iOS builds: **Xcode** + iOS Simulator (macOS only)
+- For Android builds: **Android Studio** + an emulator
+
+### 1. Install dependencies
+
 ```bash
-# 1. Install dependencies
 npm install
-
-# 2. Start the dev server
-npx expo start
-
-# 3. Open on your device (Expo Go) or simulator
-#    - Press i for iOS, a for Android, w for Web
 ```
 
-> **Note:** Voice (audio) and some native modules require a **development build** — Expo Go will not load `expo-audio`. Use `npx expo run:ios` or `npx expo run:android` for a dev build.
+### 2. Run the dev server
+
+```bash
+npx expo start
+```
+
+### 3. Open the app
+
+From the Expo dev server:
+
+| Press | Target |
+|---|---|
+| `i` | iOS Simulator |
+| `a` | Android Emulator |
+| `w` | Web browser |
+| `s` | Switch to Expo Go (see note below) |
+
+On a **physical device**: install [Expo Go](https://expo.dev/go) and scan the QR code shown in the terminal.
+
+> ⚠️ **Development Build required (recommended):** This app uses native modules (`expo-audio`, `react-native-worklets`, `react-native-gesture-handler`, etc.) that **do not run inside Expo Go**. For the full experience (voice, audio, gestures), build a native dev client:
+>
+> ```bash
+> npx expo run:ios        # iOS
+> npx expo run:android    # Android
+> ```
+>
+> Expo Go will still launch the app, but voice/audio features will not work.
+
+### 4. Environment variables
+
+**Currently not required.** The app runs on an in-memory demo catalog — no `.env` file or API keys are needed to develop the UI. Supabase backend integration is planned.
+
+### Troubleshooting
+
+```bash
+npx expo install --fix   # Align dependency versions with Expo SDK 58
+npx expo-doctor          # Diagnose dependency & config issues
+```
 
 ---
 
