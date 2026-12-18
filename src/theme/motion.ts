@@ -16,7 +16,15 @@
 
 import { Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Easing, useReducedMotion } from 'react-native-reanimated';
+import {
+  Easing,
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  FadeOutDown,
+  ReduceMotion,
+  useReducedMotion,
+} from 'react-native-reanimated';
 
 // ---------------------------------------------------------------------------
 // Durations (ms). Material 3 duration tokens, 50 ms steps.
@@ -101,6 +109,24 @@ export function useMotion() {
   const reduced = useReducedMotion();
   const ms = (d: number) => (reduced ? Math.min(d, duration.short3) : d);
   return { reduced, ms };
+}
+
+// ---------------------------------------------------------------------------
+// Enter/Exit layout presets (DI 7.4 / 7.5).
+// Under Reduce Motion, Reanimated layout animations reach their endpoint
+// instantly and exiting is omitted, so we opt back IN to a plain <=150 ms fade
+// via ReduceMotion.Never (the pattern shown in the official accessibility docs).
+// ---------------------------------------------------------------------------
+export function enterPreset(reduced: boolean) {
+  return reduced
+    ? FadeIn.duration(duration.short3).reduceMotion(ReduceMotion.Never)
+    : FadeInDown.duration(motion.enter.duration).reduceMotion(ReduceMotion.System);
+}
+
+export function exitPreset(reduced: boolean) {
+  return reduced
+    ? FadeOut.duration(duration.short3).reduceMotion(ReduceMotion.Never)
+    : FadeOutDown.duration(motion.exit.duration).reduceMotion(ReduceMotion.System);
 }
 
 // ---------------------------------------------------------------------------

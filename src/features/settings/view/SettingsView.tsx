@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AnimatedPressable } from '@/components/AnimatedPressable';
 import type { SettingsViewModel } from '@/features/settings/viewmodel/useSettingsViewModel';
-import { opacity, radius, space, touch, type, useTheme } from '@/theme';
+import { radius, space, touch, type, useTheme } from '@/theme';
 
 /** Presentational Settings, Localization, Identity, Privacy & Demo Analytics screen (DI 11). */
 export function SettingsView({
@@ -57,20 +58,24 @@ export function SettingsView({
           </Text>
 
           <View style={styles.chipRow}>
+            {/* Segmented Control (single-choice), NOT a Filter Chip: it deliberately
+                keeps surface3 + borderStrong + a ✓ glyph for the active option instead of
+                DI 6.3's accentFill. Filling every selector with Lime would break the
+                one-Lime-per-screen discipline, since "Send Beta Feedback" is the single
+                accent signal here (DI 6.2). Decision recorded in the audit plan (#7). */}
             {themeOptions.map(({ mode, label }) => {
               const active = themeMode === mode;
               return (
-                <Pressable
+                <AnimatedPressable
                   key={mode}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   onPress={() => onSelectThemeMode(mode)}
-                  style={({ pressed }) => [
+                  style={[
                     styles.chip,
                     {
                       backgroundColor: active ? theme.surface3 : theme.surface2,
                       borderColor: active ? theme.borderStrong : 'transparent',
-                      transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
                     },
                   ]}
                 >
@@ -85,7 +90,7 @@ export function SettingsView({
                   >
                     {active ? `✓ ${label}` : label}
                   </Text>
-                </Pressable>
+                </AnimatedPressable>
               );
             })}
           </View>
@@ -245,22 +250,17 @@ export function SettingsView({
           </View>
         ) : null}
 
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityLabel="Send Beta feedback"
           onPress={onOpenFeedback}
-          style={({ pressed }) => [
-            styles.primaryButton,
-            {
-              backgroundColor: pressed ? theme.accentFillPressed : theme.accentFill,
-              transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-            },
-          ]}
+          style={[styles.primaryButton, { backgroundColor: theme.accentFill }]}
+          pressedStyle={{ backgroundColor: theme.accentFillPressed }}
         >
           <Text style={[styles.primaryText, { color: theme.onAccentFill }]}>
             Send Beta Feedback
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       </ScrollView>
     </SafeAreaView>
   );

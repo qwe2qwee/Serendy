@@ -1,12 +1,14 @@
 import { SymbolView } from 'expo-symbols';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AvailabilityBadge } from '@/components/AvailabilityBadge';
+import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { ProductVisual } from '@/components/ProductVisual';
 import type { ProductDetailViewModel } from '@/features/product/viewmodel/useProductDetailViewModel';
 import { useContentGutter, useIsWideWeb } from '@/lib/layout';
-import { brand, opacity, radius, space, touch, type, useTheme } from '@/theme';
+import { brand, enterPreset, opacity, radius, space, touch, type, useMotion, useTheme } from '@/theme';
 
 const FRAME_MAX = 640;
 const FRAME_MAX_WIDE = 1040;
@@ -38,6 +40,7 @@ export function ProductDetailView({
   const wide = useIsWideWeb();
   const gutter = useContentGutter();
   const { width, height } = useWindowDimensions();
+  const { reduced } = useMotion();
 
   if (!item) {
     return (
@@ -70,24 +73,17 @@ export function ProductDetailView({
       );
 
   const visitButton = (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityState={{ disabled: !canVisitStore }}
       accessibilityLabel={`Visit ${item.merchant.name}`}
       disabled={!canVisitStore}
       onPress={onVisitStore}
-      style={({ pressed }) => [
+      style={[
         styles.primaryButton,
-        {
-          backgroundColor: !canVisitStore
-            ? theme.surface2
-            : pressed
-              ? theme.accentFillPressed
-              : theme.accentFill,
-          opacity: !canVisitStore ? opacity.disabled : 1,
-          transform: [{ scale: pressed && canVisitStore ? opacity.pressedScale : 1 }],
-        },
+        { backgroundColor: canVisitStore ? theme.accentFill : theme.surface2 },
       ]}
+      pressedStyle={{ backgroundColor: theme.accentFillPressed }}
     >
       <Text
         style={[
@@ -108,7 +104,7 @@ export function ProductDetailView({
           tintColor={theme.onAccentFill}
         />
       ) : null}
-    </Pressable>
+    </AnimatedPressable>
   );
 
   const galleryNode = (
@@ -346,7 +342,10 @@ export function ProductDetailView({
           wide ? styles.scrollWide : null,
         ]}
       >
-        <View style={wide ? styles.split : styles.stackBody}>
+        <Animated.View
+          entering={enterPreset(reduced)}
+          style={wide ? styles.split : styles.stackBody}
+        >
           <View
             style={[
               styles.galleryBox,
@@ -358,7 +357,7 @@ export function ProductDetailView({
           </View>
 
           <View style={wide ? styles.splitBody : styles.stackBody}>{details}</View>
-        </View>
+        </Animated.View>
 
         {wide ? similarSection : null}
       </ScrollView>

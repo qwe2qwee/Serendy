@@ -19,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import splashLogo from '@/assets/images/splash-icon.png';
+import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { AvailabilityBadge } from '@/components/AvailabilityBadge';
 import { ProductVisual } from '@/components/ProductVisual';
 import type { DiscoverViewModel } from '@/features/discover/viewmodel/useDiscoverViewModel';
@@ -30,7 +31,6 @@ import {
   gesture,
   imageChrome,
   motion,
-  opacity,
   radius,
   scrim,
   space,
@@ -344,43 +344,31 @@ export function DiscoverView({
           </View>
 
           <View style={styles.topActions}>
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel="Search products"
               onPress={onOpenSearch}
-              style={({ pressed }) => [
-                styles.iconButton,
-                {
-                  backgroundColor: theme.surface2,
-                  transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-                },
-              ]}
+              style={[styles.iconButton, { backgroundColor: theme.surface2 }]}
             >
               <SymbolView
                 name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
                 size={20}
                 tintColor={theme.textBody}
               />
-            </Pressable>
+            </AnimatedPressable>
 
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel="Settings"
               onPress={onOpenSettings}
-              style={({ pressed }) => [
-                styles.iconButton,
-                {
-                  backgroundColor: theme.surface2,
-                  transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-                },
-              ]}
+              style={[styles.iconButton, { backgroundColor: theme.surface2 }]}
             >
               <SymbolView
                 name={{ ios: 'gearshape', android: 'settings', web: 'settings' }}
                 size={20}
                 tintColor={theme.textBody}
               />
-            </Pressable>
+            </AnimatedPressable>
           </View>
         </View>
       )}
@@ -413,20 +401,15 @@ export function DiscoverView({
             />
             <Text style={[styles.stateTitle, { color: theme.danger }]}>Network error</Text>
             <Text style={[styles.stateBody, { color: theme.textBody }]}>{uiState.message}</Text>
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel="Retry loading feed"
               onPress={onRetryFeed}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                {
-                  backgroundColor: pressed ? theme.accentFillPressed : theme.accentFill,
-                  transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-                },
-              ]}
+              style={[styles.primaryButton, { backgroundColor: theme.accentFill }]}
+              pressedStyle={{ backgroundColor: theme.accentFillPressed }}
             >
               <Text style={[styles.primaryButtonText, { color: theme.onAccentFill }]}>Retry</Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
         ) : null}
 
@@ -441,17 +424,12 @@ export function DiscoverView({
             <Text style={[styles.stateBody, { color: theme.textBody }]}>{uiState.message}</Text>
             <View style={styles.emptyActions}>
               {canGoPrevious ? (
-                <Pressable
+                <AnimatedPressable
                   accessibilityRole="button"
                   accessibilityLabel="Previous product"
                   onPress={onPreviousCard}
-                  style={({ pressed }) => [
-                    styles.secondaryButton,
-                    {
-                      backgroundColor: pressed ? theme.surface3 : theme.surface2,
-                      transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-                    },
-                  ]}
+                  style={[styles.secondaryButton, { backgroundColor: theme.surface2 }]}
+                  pressedStyle={{ backgroundColor: theme.surface3 }}
                 >
                   <SymbolView
                     name={{ ios: 'backward.fill', android: 'skip_previous', web: 'skip_previous' }}
@@ -461,24 +439,19 @@ export function DiscoverView({
                   <Text style={[styles.secondaryButtonText, { color: theme.textBody }]}>
                     Previous
                   </Text>
-                </Pressable>
+                </AnimatedPressable>
               ) : null}
-              <Pressable
+              <AnimatedPressable
                 accessibilityRole="button"
                 accessibilityLabel="Restart demo feed"
                 onPress={onResetFeed}
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  {
-                    backgroundColor: pressed ? theme.accentFillPressed : theme.accentFill,
-                    transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-                  },
-                ]}
+                style={[styles.primaryButton, { backgroundColor: theme.accentFill }]}
+                pressedStyle={{ backgroundColor: theme.accentFillPressed }}
               >
                 <Text style={[styles.primaryButtonText, { color: theme.onAccentFill }]}>
                   Restart feed
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             </View>
           </View>
         ) : null}
@@ -529,20 +502,14 @@ export function DiscoverView({
                   </LinearGradient>
                 </Pressable>
 
-                <Pressable
+                <AnimatedPressable
                   accessibilityRole="button"
                   accessibilityLabel={
                     uiState.currentItem.saved ? 'Remove from saved' : 'Save product'
                   }
                   accessibilityState={{ selected: uiState.currentItem.saved }}
                   onPress={onToggleSave}
-                  style={({ pressed }) => [
-                    styles.saveButton,
-                    {
-                      backgroundColor: imageChrome.saveFill,
-                      transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-                    },
-                  ]}
+                  style={[styles.saveButton, { backgroundColor: imageChrome.saveFill }]}
                 >
                   <SymbolView
                     name={
@@ -553,7 +520,7 @@ export function DiscoverView({
                     size={22}
                     tintColor={uiState.currentItem.saved ? theme.accentOnImage : brand.white}
                   />
-                </Pressable>
+                </AnimatedPressable>
               </Animated.View>
             </GestureDetector>
 
@@ -584,39 +551,28 @@ export function DiscoverView({
             ) : null}
 
             <View style={styles.actionBar}>
-              <Pressable
+              <AnimatedPressable
                 accessibilityRole="button"
                 accessibilityLabel="Previous product"
                 accessibilityState={{ disabled: !canGoPrevious }}
                 disabled={!canGoPrevious}
                 onPress={handlePrevious}
-                style={({ pressed }) => [
-                  styles.iconActionButton,
-                  {
-                    backgroundColor: pressed && canGoPrevious ? theme.surface3 : theme.surface2,
-                    opacity: canGoPrevious ? 1 : opacity.disabled,
-                    transform: [{ scale: pressed && canGoPrevious ? opacity.pressedScale : 1 }],
-                  },
-                ]}
+                style={[styles.iconActionButton, { backgroundColor: theme.surface2 }]}
+                pressedStyle={{ backgroundColor: theme.surface3 }}
               >
                 <SymbolView
                   name={{ ios: 'backward.fill', android: 'skip_previous', web: 'skip_previous' }}
                   size={18}
                   tintColor={canGoPrevious ? theme.textBody : theme.textMuted}
                 />
-              </Pressable>
+              </AnimatedPressable>
 
-              <Pressable
+              <AnimatedPressable
                 accessibilityRole="button"
                 accessibilityLabel="Next product"
                 onPress={handleNext}
-                style={({ pressed }) => [
-                  styles.secondaryButton,
-                  {
-                    backgroundColor: pressed ? theme.surface3 : theme.surface2,
-                    transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-                  },
-                ]}
+                style={[styles.secondaryButton, { backgroundColor: theme.surface2 }]}
+                pressedStyle={{ backgroundColor: theme.surface3 }}
               >
                 <SymbolView
                   name={{ ios: 'forward.fill', android: 'skip_next', web: 'skip_next' }}
@@ -624,22 +580,20 @@ export function DiscoverView({
                   tintColor={theme.textBody}
                 />
                 <Text style={[styles.secondaryButtonText, { color: theme.textBody }]}>Next</Text>
-              </Pressable>
+              </AnimatedPressable>
 
-              <Pressable
+              <AnimatedPressable
                 accessibilityRole="button"
                 accessibilityLabel={`Visit ${uiState.currentItem.merchant.name} store`}
                 onPress={onVisitStore}
-                style={({ pressed }) => [
+                style={[
                   styles.primaryButton,
                   styles.visitButton,
-                  {
-                    backgroundColor: pressed ? theme.accentFillPressed : theme.accentFill,
-                    transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-                  },
+                  { backgroundColor: theme.accentFill },
                 ]}
+                pressedStyle={{ backgroundColor: theme.accentFillPressed }}
               >
-                <Text style={[styles.primaryButtonText, { color: theme.onAccentFill }]}>
+                <Text numberOfLines={1} style={[styles.primaryButtonText, { color: theme.onAccentFill }]}>
                   Visit store
                 </Text>
                 <SymbolView
@@ -647,7 +601,7 @@ export function DiscoverView({
                   size={16}
                   tintColor={theme.onAccentFill}
                 />
-              </Pressable>
+              </AnimatedPressable>
             </View>
           </View>
         ) : null}
@@ -787,6 +741,7 @@ const styles = StyleSheet.create({
   actionBar: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: touch.gap,
   },
   iconActionButton: {
@@ -824,7 +779,8 @@ const styles = StyleSheet.create({
     gap: space.xs,
   },
   visitButton: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 148,
   },
   primaryButtonText: {
     ...type.label,

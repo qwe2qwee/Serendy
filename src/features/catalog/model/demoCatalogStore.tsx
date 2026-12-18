@@ -4,7 +4,9 @@ import {
   useContext,
   useMemo,
   useState,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
 } from 'react';
 
 import {
@@ -21,6 +23,7 @@ import {
 } from '@/features/catalog/model/demoImages';
 import { mapFeedCardDtoToDomain } from '@/features/discover/model/discoverMapper';
 import { trackEvent } from '@/lib/analytics';
+import { playSfx } from '@/lib/sfx';
 import { haptic } from '@/theme';
 import type { AvailabilityStatus, FeedCardItem } from '@/types/product';
 
@@ -53,6 +56,12 @@ interface DemoCatalogContextValue {
   savedIds: Set<string>;
   /** Saved product ids ordered by most recently saved first (DI 11 / MB 5.8). */
   savedOrder: string[];
+  /** Discover deck cursor index, persisted so the feed resumes the same card instead of resetting (MB 5.2). */
+  feedCursorIndex: number;
+  setFeedCursorIndex: Dispatch<SetStateAction<number>>;
+  /** Saved grid scroll offset, persisted so the two-column grid resumes where it was left (MB 5.2). */
+  savedScrollOffset: number;
+  setSavedScrollOffset: Dispatch<SetStateAction<number>>;
   market: MarketOption;
   session: DemoSessionState;
   setMarketCountry: (country: MarketCountry) => void;
@@ -77,7 +86,7 @@ const REFERENCE_NOW_MS = Date.parse('2026-12-17T20:00:00Z');
  */
 function createInitialSavedAt(): Record<string, number> {
   const timestamps: Record<string, number> = {};
-  const presetSaved = DEMO_CATALOG;
+  const presetSaved = DEMO_CATALOG.filter((dto) => dto.saved);
   presetSaved.forEach((dto, index) => {
     timestamps[dto.product_id] = presetSaved.length - index;
   });
@@ -116,9 +125,11 @@ function mapDetailDto(dto: DemoProductDetailDto, isSaved: boolean): DemoProductD
  */
 export function DemoCatalogProvider({ children }: { children: ReactNode }) {
   const [savedIds, setSavedIds] = useState<Set<string>>(
-    () => new Set(DEMO_CATALOG.map((p) => p.product_id)),
+    () => new Set(DEMO_CATALOG.filter((p) => p.saved).map((p) => p.product_id)),
   );
   const [savedAt, setSavedAt] = useState<Record<string, number>>(() => createInitialSavedAt());
+  const [feedCursorIndex, setFeedCursorIndex] = useState(0);
+  const [savedScrollOffset, setSavedScrollOffset] = useState(0);
   const [marketCountry, setMarketCountry] = useState<MarketCountry>('FR');
   const [session, setSession] = useState<DemoSessionState>({
     isAnonymous: true,
@@ -178,6 +189,7 @@ export function DemoCatalogProvider({ children }: { children: ReactNode }) {
       trackEvent('product_saved', { product_id: productId });
     }
     void haptic.save(saved);
+    playSfx(saved ? 'saveOn' : 'saveOff');
   }, []);
 
   const toggleSave = useCallback(
@@ -221,6 +233,8 @@ export function DemoCatalogProvider({ children }: { children: ReactNode }) {
   const resetDemoAccount = useCallback(() => {
     setSavedIds(new Set());
     setSavedAt({});
+    setFeedCursorIndex(0);
+    setSavedScrollOffset(0);
     setSession({
       isAnonymous: true,
       ageConfirmed: false,
@@ -235,6 +249,10 @@ export function DemoCatalogProvider({ children }: { children: ReactNode }) {
       feedItems,
       savedIds,
       savedOrder,
+      feedCursorIndex,
+      setFeedCursorIndex,
+      savedScrollOffset,
+      setSavedScrollOffset,
       market,
       session,
       setMarketCountry,
@@ -252,6 +270,8 @@ export function DemoCatalogProvider({ children }: { children: ReactNode }) {
       feedItems,
       savedIds,
       savedOrder,
+      feedCursorIndex,
+      savedScrollOffset,
       market,
       session,
       toggleSave,

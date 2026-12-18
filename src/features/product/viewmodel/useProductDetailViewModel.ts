@@ -5,6 +5,7 @@ import { useDemoCatalog, type DemoProductDetail } from '@/features/catalog/model
 import { createOutboundClickId, trackEvent } from '@/lib/analytics';
 import { formatMoney, formatOfferFreshness } from '@/lib/localization';
 import { openPartnerUrl } from '@/lib/partnerLinking';
+import { playSfx } from '@/lib/sfx';
 import { haptic } from '@/theme';
 
 export interface ProductDetailViewModel {
@@ -153,6 +154,7 @@ export function useProductDetailViewModel(productId?: string): ProductDetailView
       if (!ok) {
         setPartnerError('Could not open the partner store link.');
         void haptic.error();
+        playSfx('error');
       }
     });
   }, [item]);

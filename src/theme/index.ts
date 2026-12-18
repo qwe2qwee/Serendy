@@ -3,6 +3,8 @@ export {
   bezier,
   duration,
   easing,
+  enterPreset,
+  exitPreset,
   gesture,
   haptic,
   motion,

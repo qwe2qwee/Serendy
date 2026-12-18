@@ -5,6 +5,8 @@
 
 المرجع الأساسي للحركة: وثائق Reanimated الرسمية (4.x) و Gesture Handler الرسمية (3.x)، متحقّقة أدناه من ملفات الأنواع المثبّتة فعلياً في `node_modules`.
 
+> **حالة التنفيذ:** ✅ مُنفَّذة في الكود (تحديث 2026-12-19). أقسام «الوضع الحالي» و«التغييرات المقترحة» أدناه تصف ما قبل التنفيذ وتُحفظ كسجل للخطة؛ **الكود هو مرجع الحالة الفعلية**. المُنفَّذ فعليًا: نقل `motion.ts` إلى `src/theme` واستيراده، تنفّس أفقي `FEED_GUTTER=space.xl`، انتقال خروج/دخول عبر `motion.exit`/`motion.enter`، ترقية إلى `usePanGesture`، مؤشر موضع `position / totalCount`، تلميح سحب متحرك، `useMotion()` لـ Reduce Motion، و`Image.prefetch` للعنصر التالي داخل [useDiscoverViewModel.ts](file:///c:/Users/ameer/Desktop/Serendy/src/features/discover/viewmodel/useDiscoverViewModel.ts#L85).
+
 ---
 
 ## 1. الملخص
@@ -13,7 +15,7 @@
 
 1. **لا تتنفّس أفقيًا**: هامش الشاشة الجانبي `space.lg` = 16 فقط، والبطاقة تملأ العرض بالكامل تقريبًا، والبطاقة وشريط الأزرار يلتصقان بالحافة (اللقطات `step_6.png`, `step_7.png`).
 2. **انتقال البطاقة ميت**: عند Next/Previous لا يوجد أنيميشن خروج/دخول — الكود يعيد `translateY.value = 0` فورًا ثم يبدّل المحتوى (`DiscoverView.tsx#L73-L86`)، فيظهر التبديل مفاجئًا وجافًا.
-3. **رموز الحركة غير مستخدمة**: ملف `assets/theme/motion.ts` كامل (مدد، منحنيات، نوابض، اهتزاز) لكنه **لا يُستورد في أي ملف** (تحقّق بـ grep)، والـ Discover يستخدم `withSpring(0)` بالافتراضي بلا هوية.
+3. **رموز الحركة غير مستخدمة**: ملف رموز الحركة (مدد، منحنيات، نوابض، اهتزاز) كان في مسار غير صحيح `assets/theme/motion.ts` و**لا يُستورد في أي ملف**، والـ Discover كان يستخدم `withSpring(0)` بالافتراضي بلا هوية. *(نُقل لاحقًا إلى `src/theme/motion.ts` وصار مستوردًا عبر `@/theme` — انظر حالة التنفيذ أعلاه.)*
 
 الهدف: موجز اكتشاف **هادئ ومريح نفسيًا** (لا إزعاج)، بانتقالات طبيعية قصيرة مستندة إلى الرموز الرسمية، ومساحة تنفّس واضحة، مع احترام Reduce Motion.
 
@@ -23,9 +25,9 @@
 
 ### 2.1 الملفات المعنية
 - [DiscoverView.tsx](file:///c:/Users/ameer/Desktop/Serendy/src/features/discover/view/DiscoverView.tsx) — العرض (كل التعديلات البصرية هنا).
-- [useDiscoverViewModel.ts](file:///c:/Users/ameer/Desktop/Serendy/src/features/discover/viewmodel/useDiscoverViewModel.ts) — يعطي `position` و`totalCount` لكن **لا يُعرضان** في الواجهة.
-- [motion.ts](file:///c:/Users/ameer/Desktop/Serendy/assets/theme/motion.ts) — رموز الحركة، موقعها خاطئ (ضمن `assets/`) وغير مستوردة.
-- [index.ts](file:///c:/Users/ameer/Desktop/Serendy/src/theme/index.ts) — لا يعيد تصدير رموز الحركة.
+- [useDiscoverViewModel.ts](file:///c:/Users/ameer/Desktop/Serendy/src/features/discover/viewmodel/useDiscoverViewModel.ts) — يعطي `position` و`totalCount` (كانا **لا يُعرضان** في الواجهة آنذاك؛ يُعرضان الآن كمؤشر موضع).
+- [motion.ts](file:///c:/Users/ameer/Desktop/Serendy/src/theme/motion.ts) — رموز الحركة؛ نُقلت إلى `src/theme` وصارت مستوردة عبر `@/theme`.
+- [index.ts](file:///c:/Users/ameer/Desktop/Serendy/src/theme/index.ts) — يعيد تصدير رموز الحركة.
 - [tokens.ts](file:///c:/Users/ameer/Desktop/Serendy/src/theme/tokens.ts) — `space` (xs4/sm8/md12/lg16/xl24/xxl32/xxxl48)، `radius.card=24`، `opacity.pressedScale=0.97`.
 
 ### 2.2 المشاكل المرصودة (من الكود + اللقطات)

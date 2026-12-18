@@ -1,9 +1,12 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { AnimatedPressable } from '@/components/AnimatedPressable';
+import { VoiceWaveform } from '@/features/voice/view/VoiceWaveform';
 import type { VoiceStatus, VoiceViewModel } from '@/features/voice/viewmodel/useVoiceViewModel';
 import { KeyboardAwareScrollView } from '@/lib/keyboard';
-import { opacity, radius, space, touch, type, useTheme } from '@/theme';
+import { enterPreset, radius, space, touch, type, useMotion, useTheme } from '@/theme';
 
 const WAVEFORM_HEIGHTS = [10, 20, 32, 22, 36, 18, 28, 14, 30, 16];
 
@@ -75,13 +78,15 @@ export function VoiceSheetView({
   status,
   transcript,
   onChangeTranscript,
-  onToggleDemoRecording,
+  onToggleRecording,
   onSimulateState,
   onResetToIdle,
   onSubmitSearch,
   onClose,
 }: VoiceViewModel) {
   const theme = useTheme();
+  const { reduced } = useMotion();
+  const recording = status === 'recording';
   const errorInfo =
     status !== 'idle' && status !== 'recording' && status !== 'review'
       ? ERROR_STATES[status]
@@ -94,7 +99,7 @@ export function VoiceSheetView({
     >
       <View style={styles.header}>
         <Text style={[styles.title, { color: theme.textHeading }]}>Voice Search</Text>
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityLabel="Close voice sheet"
           onPress={onClose}
@@ -105,11 +110,14 @@ export function VoiceSheetView({
             size={18}
             tintColor={theme.textBody}
           />
-        </Pressable>
+        </AnimatedPressable>
       </View>
 
       {errorInfo ? (
-        <View style={[styles.errorCard, { backgroundColor: theme.surface2 }]}>
+        <Animated.View
+          entering={enterPreset(reduced)}
+          style={[styles.errorCard, { backgroundColor: theme.surface2 }]}
+        >
           <SymbolView
             name={{
               ios: errorInfo.iosIcon,
@@ -121,7 +129,7 @@ export function VoiceSheetView({
           />
           <Text style={[styles.errorTitle, { color: theme.danger }]}>{errorInfo.title}</Text>
           <Text style={[styles.caption, { color: theme.textBody }]}>{errorInfo.message}</Text>
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             onPress={
               status === 'permission_denied' || status === 'unsupported_language'
@@ -129,56 +137,42 @@ export function VoiceSheetView({
                 : onResetToIdle
             }
             style={[styles.primaryButton, styles.fullWidth, { backgroundColor: theme.accentFill }]}
+            pressedStyle={{ backgroundColor: theme.accentFillPressed }}
           >
             <Text style={[styles.primaryText, { color: theme.onAccentFill }]}>
               {errorInfo.actionLabel}
             </Text>
-          </Pressable>
-        </View>
+          </AnimatedPressable>
+        </Animated.View>
       ) : (
         <>
           <Text style={[styles.caption, { color: theme.textMuted }]}>
-            {status === 'recording'
-              ? 'Listening (demo)... tap Stop to preview editable transcript.'
-              : 'Tap the microphone to simulate speech-to-text, then review and search.'}
+            {recording
+              ? 'Listening... tap Stop when you are done.'
+              : 'Tap the microphone to speak, then review the transcript and search.'}
           </Text>
 
-          {status === 'recording' ? (
-            <View style={styles.waveform}>
-              {WAVEFORM_HEIGHTS.map((height, idx) => (
-                <View
-                  key={idx}
-                  style={[
-                    styles.waveBar,
-                    { height, backgroundColor: theme.accentText },
-                  ]}
-                />
-              ))}
-            </View>
-          ) : null}
+          {recording ? <VoiceWaveform bars={WAVEFORM_HEIGHTS} active /> : null}
 
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
-            accessibilityLabel={status === 'recording' ? 'Stop recording' : 'Start recording'}
-            onPress={onToggleDemoRecording}
-            style={({ pressed }) => [
+            accessibilityLabel={recording ? 'Stop recording' : 'Start recording'}
+            onPress={onToggleRecording}
+            style={[
               styles.micCircle,
-              {
-                backgroundColor: status === 'recording' ? theme.danger : theme.accentFill,
-                transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-              },
+              { backgroundColor: recording ? theme.danger : theme.accentFill },
             ]}
           >
             <SymbolView
               name={
-                status === 'recording'
+                recording
                   ? { ios: 'mic.fill', android: 'mic', web: 'mic' }
                   : { ios: 'mic', android: 'mic', web: 'mic' }
               }
               size={28}
-              tintColor={status === 'recording' ? theme.textHeading : theme.onAccentFill}
+              tintColor={recording ? theme.textHeading : theme.onAccentFill}
             />
-          </Pressable>
+          </AnimatedPressable>
 
           <TextInput
             value={transcript}
@@ -195,20 +189,15 @@ export function VoiceSheetView({
             ]}
           />
 
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Search transcript"
             onPress={onSubmitSearch}
-            style={({ pressed }) => [
-              styles.primaryButton,
-              {
-                backgroundColor: pressed ? theme.accentFillPressed : theme.accentFill,
-                transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-              },
-            ]}
+            style={[styles.primaryButton, { backgroundColor: theme.accentFill }]}
+            pressedStyle={{ backgroundColor: theme.accentFillPressed }}
           >
             <Text style={[styles.primaryText, { color: theme.onAccentFill }]}>Search</Text>
-          </Pressable>
+          </AnimatedPressable>
         </>
       )}
 
@@ -222,6 +211,7 @@ export function VoiceSheetView({
               key={key}
               accessibilityRole="button"
               onPress={() => onSimulateState(key)}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               style={[styles.simChip, { backgroundColor: theme.surface2 }]}
             >
               <Text style={[styles.simChipText, { color: theme.textMuted }]}>{label}</Text>
@@ -257,17 +247,6 @@ const styles = StyleSheet.create({
   caption: {
     ...type.body,
     textAlign: 'center',
-  },
-  waveform: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs,
-    height: 40,
-  },
-  waveBar: {
-    width: 4,
-    borderRadius: radius.pill,
   },
   micCircle: {
     width: 72,

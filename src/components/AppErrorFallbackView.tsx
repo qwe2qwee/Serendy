@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { opacity, radius, space, touch, type, useTheme } from '@/theme';
+import { AnimatedPressable } from '@/components/AnimatedPressable';
+import { radius, space, touch, type, useTheme } from '@/theme';
 
 interface AppErrorFallbackViewProps {
   title?: string;
@@ -28,20 +29,15 @@ export function AppErrorFallbackView({
         <Text style={[styles.message, { color: theme.textBody }]}>{message}</Text>
 
         {onAction ? (
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel={actionLabel}
             onPress={onAction}
-            style={({ pressed }) => [
-              styles.button,
-              {
-                backgroundColor: pressed ? theme.accentFillPressed : theme.accentFill,
-                transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-              },
-            ]}
+            style={[styles.button, { backgroundColor: theme.accentFill }]}
+            pressedStyle={{ backgroundColor: theme.accentFillPressed }}
           >
             <Text style={[styles.buttonText, { color: theme.onAccentFill }]}>{actionLabel}</Text>
-          </Pressable>
+          </AnimatedPressable>
         ) : null}
       </View>
     </SafeAreaView>

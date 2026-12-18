@@ -8,15 +8,17 @@
 
 مراجع الحقيقة: `Docs/Serendy_Design_Identity_AR_v1_0.md` (7.3–7.6، 12)، ووثائق Reanimated/RNGH الرسمية عبر الأنواع المثبّتة (`reanimated@4.7.1`، `gesture-handler@3.3.0`، `worklets@0.13.3`)، و`AGENTS.md`.
 
+> **حالة التنفيذ:** ✅ الفجوات الخمس **مُنفَّذة** في الكود (تحديث 2026-12-19): حُذف `src/lib/haptics.ts` وتوحّد الاهتزاز في `haptic` (`src/theme/motion.ts`)، وصار اختيار الثيم محفوظًا عبر `AsyncStorage`، و`ProductVisual` يستخدم `motion.placeholderFade.duration`، و`useMotion()` مستخدم في Discover، و`AGENTS.md` يذكر `motion.ts` وسياسة الحركة/الاهتزاز. يحمل §2 أدناه الحكم المُحدَّث، وتُحفظ بقية الأقسام كسجل للخطة.
+
 ---
 
 ## 1. الملخص
 
-نظام الثيم **سليم بنيويًا**: لا HEX خارج `tokens.ts`، و`useColorScheme` محصور في `ThemeProvider`، و`dark-first` + مزامنة Navigation/SystemUI/StatusBar صحيحة، و`Lime` منضبط. لكن التدقيق كشف **خمس فجوات**: (1) وحدتا اهتزاز متباعدتان إحداهما تخالف جدول DI 7.6، (2) اختيار الثيم لا يُحفظ، (3) `ProductVisual` يكتب مدة 200 يدويًا بينما توكن `motion.placeholderFade` موجود لنفس الغرض، (4) `useMotion()` المعرّف في DI 7.5 غير مُستخدم، (5) `AGENTS.md` لا يذكر `motion.ts` ولا سياسة الحركة/الاهتزاز. الخطة تعالج الخمسة مع تحديث `AGENTS.md`.
+نظام الثيم **سليم بنيويًا**: لا HEX خارج `tokens.ts`، و`useColorScheme` محصور في `ThemeProvider`، و`dark-first` + مزامنة Navigation/SystemUI/StatusBar صحيحة، و`Lime` منضبط. لكن التدقيق كشف **خمس فجوات**: (1) وحدتا اهتزاز متباعدتان إحداهما تخالف جدول DI 7.6، (2) اختيار الثيم لا يُحفظ، (3) `ProductVisual` يكتب مدة 200 يدويًا بينما توكن `motion.placeholderFade` موجود لنفس الغرض، (4) `useMotion()` المعرّف في DI 7.5 غير مُستخدم، (5) `AGENTS.md` لا يذكر `motion.ts` ولا سياسة الحركة/الاهتزاز. الخطة تعالج الخمسة مع تحديث `AGENTS.md` — **وقد نُفِّذت جميعها** (انظر الحكم المُحدَّث في §2).
 
 ---
 
-## 2. نتائج التدقيق (الوضع الحالي)
+## 2. نتائج التدقيق (الوضع قبل التنفيذ، مع الحكم المُحدَّث)
 
 | # | النتيجة | الدليل | الحكم |
 |---|---|---|---|
@@ -25,11 +27,11 @@
 | 3 | حلّ الثيم dark-first + مزامنة Navigation/SystemUI/StatusBar | [ThemeProvider.tsx#L44-L62](file:///c:/Users/ameer/Desktop/Serendy/src/theme/ThemeProvider.tsx#L44-L62)، [_layout.tsx#L60-L88](file:///c:/Users/ameer/Desktop/Serendy/src/app/_layout.tsx#L60-L88) | ✅ سليم |
 | 4 | Лиме منضبط + خصائص logical | [SerendyTabButton.tsx#L42-L44](file:///c:/Users/ameer/Desktop/Serendy/src/components/navigation/SerendyTabButton.tsx#L42-L44)، `start`/`end` في الأزرار | ✅ سليم |
 | 5 | `motion.ts` مطابق لجدول DI 7.4 (press/select/small/enter/exit/sheet/screen/placeholderFade) | [motion.ts#L63-L72](file:///c:/Users/ameer/Desktop/Serendy/src/theme/motion.ts#L63-L72) | ✅ مطابق |
-| 6 | **وحدتا اهتزاز**: `lib/haptics.ts` (مستخدمة في 4 ملفات، تخالف DI 7.6: `Context_Click` و`Warning`) مقابل `haptic` في `motion.ts` (مطابق DI 7.6 لكن غير مستخدم) | [haptics.ts#L12](file:///c:/Users/ameer/Desktop/Serendy/src/lib/haptics.ts#L12)، [motion.ts#L115-L138](file:///c:/Users/ameer/Desktop/Serendy/src/theme/motion.ts#L115-L138) | ❌ تكرار/انحراف |
-| 7 | **اختيار الثيم غير محفوظ**: `mode` في `useState` بلا تخزين؛ يعود إلى `system` عند إعادة التشغيل | [ThemeProvider.tsx#L42](file:///c:/Users/ameer/Desktop/Serendy/src/theme/ThemeProvider.tsx#L42) | ❌ فجوة سلوكية |
-| 8 | `ProductVisual` يكتب `transition={200}` بينما `motion.placeholderFade.duration` = 200 مخصّص صراحةً لـ expo-image | [ProductVisual.tsx#L54](file:///c:/Users/ameer/Desktop/Serendy/src/components/ProductVisual.tsx#L54)، [motion.ts#L71](file:///c:/Users/ameer/Desktop/Serendy/src/theme/motion.ts#L71) | ⚠️ تبنّي توكن ناقص |
-| 9 | `useMotion()` معرّف ومُصدَّر لكن غير مستخدم | [motion.ts#L100-L104](file:///c:/Users/ameer/Desktop/Serendy/src/theme/motion.ts#L100-L104) | ⚠️ API معطّل |
-| 10 | `AGENTS.md` لا يذكر `motion.ts` ولا سياسة الحركة/الاهتزاز في قسم `src/theme/` | [AGENTS.md](file:///c:/Users/ameer/Desktop/Serendy/AGENTS.md) | ❌ فجوة توثيق |
+| 6 | ~~وحدتا اهتزاز~~ **مُصلَح**: حُذف `lib/haptics.ts` وتوحّد الاهتزاز في `haptic` داخل `motion.ts` (مطابق DI 7.6) | [motion.ts#L112-L151](file:///c:/Users/ameer/Desktop/Serendy/src/theme/motion.ts#L112-L151) | ✅ مُنفَّذ |
+| 7 | **اختيار الثيم محفوظ** في `AsyncStorage` (مفتاح `serendy.theme.mode`) مع بوابة هيدريشن تمنع وميض الثيم | [ThemeProvider.tsx#L32-L113](file:///c:/Users/ameer/Desktop/Serendy/src/theme/ThemeProvider.tsx#L32-L113) | ✅ مُنفَّذ |
+| 8 | `ProductVisual` يستخدم توكن الحركة `motion.placeholderFade.duration` بدل الرقم الصريح `200` | [ProductVisual.tsx#L54](file:///c:/Users/ameer/Desktop/Serendy/src/components/ProductVisual.tsx#L54)، [motion.ts#L71](file:///c:/Users/ameer/Desktop/Serendy/src/theme/motion.ts#L71) | ✅ مُنفَّذ |
+| 9 | `useMotion()` مستخدم في Discover لسياسة Reduce Motion | [DiscoverView.tsx#L194](file:///c:/Users/ameer/Desktop/Serendy/src/features/discover/view/DiscoverView.tsx#L194)، [motion.ts#L100-L104](file:///c:/Users/ameer/Desktop/Serendy/src/theme/motion.ts#L100-L104) | ✅ مُنفَّذ |
+| 10 | `AGENTS.md` يذكر `motion.ts` وسياسة الحركة/الاهتزاز (DI 7.4–7.6) وحفظ الثيم | [AGENTS.md](file:///c:/Users/ameer/Desktop/Serendy/AGENTS.md) | ✅ مُنفَّذ |
 | 11 | توكنات `limeDim`/`focusRing` غير مستخدمة لكنها معرّفة في DI (سطر 132/158/679/681) | [tokens.ts#L27-L29](file:///c:/Users/ameer/Desktop/Serendy/src/theme/tokens.ts#L27-L29) | ✅ محجوزة — تُترك |
 | 12 | DI سطر 387 يذكر «مخطط عمل بطاقة Discover في نهاية motion.ts» وهو **غير موجود** | [motion.ts](file:///c:/Users/ameer/Desktop/Serendy/src/theme/motion.ts) ينتهي عند سطر 139 | ⚠️ فراغ موثّق (يُعالَج بتوثيق الواقع) |
 

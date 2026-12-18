@@ -5,8 +5,9 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
 
+import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { KeyboardEvents } from '@/lib/keyboard';
-import { opacity, radius, space, touch, type, useTheme } from '@/theme';
+import { radius, space, touch, type, useTheme } from '@/theme';
 
 export type SerendyTabBarProps = Omit<TabListProps, 'ref'> &
   Pick<ComponentProps<typeof View>, 'ref'> & {
@@ -82,24 +83,18 @@ export function SerendyTabBar({
       <View style={[styles.inner, isTop ? styles.innerTop : null]}>{children}</View>
 
       {isTop ? (
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           accessibilityLabel="Settings"
           onPress={() => router.push('/settings')}
-          style={({ pressed }) => [
-            styles.settingsButton,
-            {
-              backgroundColor: theme.surface2,
-              transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-            },
-          ]}
+          style={[styles.settingsButton, { backgroundColor: theme.surface2 }]}
         >
           <SymbolView
             name={{ ios: 'gearshape', android: 'settings', web: 'settings' }}
             size={20}
             tintColor={theme.textBody}
           />
-        </Pressable>
+        </AnimatedPressable>
       ) : null}
     </View>
   );

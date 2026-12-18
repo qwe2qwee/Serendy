@@ -6,6 +6,7 @@ import { useDemoCatalog, type DemoProductDetail } from '@/features/catalog/model
 import { createOutboundClickId, trackEvent } from '@/lib/analytics';
 import { formatMoney } from '@/lib/localization';
 import { openPartnerUrl } from '@/lib/partnerLinking';
+import { playSfx } from '@/lib/sfx';
 import { haptic } from '@/theme';
 
 export type DiscoverFeedUiState =
@@ -46,8 +47,15 @@ const DEMO_FEED_SESSION_ID = `feed-${Date.now().toString(36)}`;
  */
 export function useDiscoverViewModel(): DiscoverViewModel {
   const router = useRouter();
-  const { feedItems, market, session, toggleSave, markOnboardingHintSeen } = useDemoCatalog();
-  const [cursorIndex, setCursorIndex] = useState(0);
+  const {
+    feedItems,
+    market,
+    session,
+    toggleSave,
+    markOnboardingHintSeen,
+    feedCursorIndex: cursorIndex,
+    setFeedCursorIndex: setCursorIndex,
+  } = useDemoCatalog();
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [partnerError, setPartnerError] = useState<string | null>(null);
@@ -119,20 +127,20 @@ export function useDiscoverViewModel(): DiscoverViewModel {
     markOnboardingHintSeen();
     setPartnerError(null);
     setCursorIndex((prev) => Math.min(prev + 1, feedItems.length));
-  }, [currentItem, feedItems.length, markOnboardingHintSeen]);
+  }, [currentItem, feedItems.length, markOnboardingHintSeen, setCursorIndex]);
 
   const canGoPrevious = cursorIndex > 0;
 
   const onPreviousCard = useCallback(() => {
     setPartnerError(null);
     setCursorIndex((prev) => Math.max(0, prev - 1));
-  }, []);
+  }, [setCursorIndex]);
 
   const onResetFeed = useCallback(() => {
     setPartnerError(null);
     setErrorMsg(null);
     setCursorIndex(0);
-  }, []);
+  }, [setCursorIndex]);
 
   const onRetryFeed = useCallback(() => {
     setErrorMsg(null);
@@ -173,6 +181,7 @@ export function useDiscoverViewModel(): DiscoverViewModel {
       if (!ok) {
         setPartnerError('Could not open partner store link.');
         void haptic.error();
+        playSfx('error');
       }
     });
   }, [currentItem]);

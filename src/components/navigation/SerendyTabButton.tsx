@@ -3,7 +3,8 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { opacity, radius, space, touch, type, useTheme, useThemeController } from '@/theme';
+import { AnimatedPressable } from '@/components/AnimatedPressable';
+import { radius, space, touch, type, useTheme, useThemeController } from '@/theme';
 
 export interface SerendyTabIconConfig {
   iosDefault: Extract<SymbolViewProps['name'], string>;
@@ -44,19 +45,16 @@ export function SerendyTabButton({
   const contentColor = isFocused ? activeContentColor : theme.textMuted;
 
   return (
-    <Pressable
+    <AnimatedPressable
       ref={ref}
       {...props}
       accessibilityRole="tab"
       accessibilityState={{ selected: isFocused }}
       accessibilityLabel={badgeCount ? `${label}, ${badgeCount} saved` : label}
-      style={({ pressed }) => [
+      style={[
         styles.trigger,
         layout === 'inline' ? styles.triggerInline : styles.triggerStacked,
-        {
-          backgroundColor: isFocused ? activePillBg : 'transparent',
-          transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-        },
+        { backgroundColor: isFocused ? activePillBg : 'transparent' },
       ]}
     >
       <View
@@ -103,7 +101,7 @@ export function SerendyTabButton({
       >
         {label}
       </Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

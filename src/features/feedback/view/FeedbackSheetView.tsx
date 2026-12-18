@@ -1,9 +1,10 @@
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { AnimatedPressable } from '@/components/AnimatedPressable';
 import type { FeedbackCategory, FeedbackViewModel } from '@/features/feedback/viewmodel/useFeedbackViewModel';
 import { KeyboardAwareScrollView } from '@/lib/keyboard';
-import { opacity, radius, space, touch, type, useTheme } from '@/theme';
+import { radius, space, touch, type, useTheme } from '@/theme';
 
 const CATEGORIES: { key: FeedbackCategory; label: string }[] = [
   { key: 'bug', label: 'Bug' },
@@ -110,20 +111,15 @@ export function FeedbackSheetView({
             ]}
           />
 
-          <Pressable
+          <AnimatedPressable
             accessibilityRole="button"
             accessibilityLabel="Submit feedback"
             onPress={onSubmit}
-            style={({ pressed }) => [
-              styles.primaryButton,
-              {
-                backgroundColor: pressed ? theme.accentFillPressed : theme.accentFill,
-                transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-              },
-            ]}
+            style={[styles.primaryButton, { backgroundColor: theme.accentFill }]}
+            pressedStyle={{ backgroundColor: theme.accentFillPressed }}
           >
             <Text style={[styles.primaryText, { color: theme.onAccentFill }]}>Submit</Text>
-          </Pressable>
+          </AnimatedPressable>
         </>
       )}
     </KeyboardAwareScrollView>

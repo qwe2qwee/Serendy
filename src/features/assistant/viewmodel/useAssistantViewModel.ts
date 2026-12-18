@@ -28,14 +28,22 @@ const SUGGESTION_CHIPS = [
   'Merino apparel',
 ];
 
+const WELCOME_MESSAGE: AssistantMessageItem = {
+  id: 'welcome',
+  role: 'assistant',
+  text: 'Describe what you are looking for. Results come directly from verified catalog records.',
+};
+
 export interface AssistantViewModel {
   inputText: string;
   messages: AssistantMessageItem[];
   suggestions: string[];
   showSuggestions: boolean;
+  canResetConversation: boolean;
   onChangeInput: (value: string) => void;
   onSubmitPrompt: (promptOverride?: string) => void;
   onOpenProduct: (productId: string) => void;
+  onResetConversation: () => void;
 }
 
 /** ViewModel for the In-App Assistant (MB 5.6, BB 7.5, DI 6.6). */
@@ -43,13 +51,7 @@ export function useAssistantViewModel(): AssistantViewModel {
   const router = useRouter();
   const { items, market } = useDemoCatalog();
   const [inputText, setInputText] = useState('');
-  const [messages, setMessages] = useState<AssistantMessageItem[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      text: 'Describe what you are looking for. Results come directly from verified catalog records.',
-    },
-  ]);
+  const [messages, setMessages] = useState<AssistantMessageItem[]>([WELCOME_MESSAGE]);
 
   const onSubmitPrompt = useCallback(
     (promptOverride?: string) => {
@@ -104,13 +106,22 @@ export function useAssistantViewModel(): AssistantViewModel {
     [router],
   );
 
+  const onResetConversation = useCallback(() => {
+    setMessages([WELCOME_MESSAGE]);
+    setInputText('');
+  }, []);
+
+  const canResetConversation = messages.some((message) => message.role === 'user');
+
   return {
     inputText,
     messages,
     suggestions: SUGGESTION_CHIPS,
     showSuggestions: messages.every((message) => message.role !== 'user'),
+    canResetConversation,
     onChangeInput: setInputText,
     onSubmitPrompt,
     onOpenProduct,
+    onResetConversation,
   };
 }

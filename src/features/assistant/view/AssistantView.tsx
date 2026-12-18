@@ -1,11 +1,13 @@
 import { SymbolView } from 'expo-symbols';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { ProductVisual } from '@/components/ProductVisual';
 import type { AssistantViewModel } from '@/features/assistant/viewmodel/useAssistantViewModel';
 import { KeyboardAvoidingView, KeyboardChatScrollView } from '@/lib/keyboard';
-import { opacity, radius, space, touch, type, useTheme } from '@/theme';
+import { enterPreset, exitPreset, radius, space, touch, type, useMotion, useTheme } from '@/theme';
 
 /**
  * Presentational Assistant chat view (DI 6.6 & 11).
@@ -16,17 +18,30 @@ export function AssistantView({
   messages,
   suggestions,
   showSuggestions,
+  canResetConversation,
   onChangeInput,
   onSubmitPrompt,
   onOpenProduct,
+  onResetConversation,
 }: AssistantViewModel) {
   const theme = useTheme();
+  const { reduced } = useMotion();
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.root, { backgroundColor: theme.bg }]}>
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <View style={styles.header}>
           <Text style={[styles.heading, { color: theme.textHeading }]}>Assistant</Text>
+          {canResetConversation ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Start a new chat"
+              onPress={onResetConversation}
+              style={styles.newChatButton}
+            >
+              <Text style={[styles.newChatText, { color: theme.accentText }]}>New chat</Text>
+            </Pressable>
+          ) : null}
         </View>
 
         <KeyboardChatScrollView
@@ -43,7 +58,11 @@ export function AssistantView({
                 <View style={styles.assistantBlock}>
                   <Text style={[styles.messageText, { color: theme.textBody }]}>{msg.text}</Text>
                   {showSuggestions && msg.id === 'welcome' ? (
-                    <View style={styles.suggestionsRow}>
+                    <Animated.View
+                      entering={enterPreset(reduced)}
+                      exiting={exitPreset(reduced)}
+                      style={styles.suggestionsRow}
+                    >
                       {suggestions.map((suggestion) => (
                         <Pressable
                           key={suggestion}
@@ -56,7 +75,7 @@ export function AssistantView({
                           </Text>
                         </Pressable>
                       ))}
-                    </View>
+                    </Animated.View>
                   ) : null}
                   {msg.products && msg.products.length > 0 ? (
                     <ScrollView
@@ -65,18 +84,12 @@ export function AssistantView({
                       contentContainerStyle={styles.miniRow}
                     >
                       {msg.products.map(({ item, formattedPrice, reason }) => (
-                        <Pressable
+                        <AnimatedPressable
                           key={item.productId}
                           accessibilityRole="button"
                           accessibilityLabel={`${item.title}, ${formattedPrice}`}
                           onPress={() => onOpenProduct(item.productId)}
-                          style={({ pressed }) => [
-                            styles.miniCard,
-                            {
-                              backgroundColor: theme.surface1,
-                              transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-                            },
-                          ]}
+                          style={[styles.miniCard, { backgroundColor: theme.surface1 }]}
                         >
                           <ProductVisual
                             source={item.imageSource}
@@ -93,7 +106,7 @@ export function AssistantView({
                           <Text numberOfLines={2} style={[styles.miniReason, { color: theme.textMuted }]}>
                             {reason}
                           </Text>
-                        </Pressable>
+                        </AnimatedPressable>
                       ))}
                     </ScrollView>
                   ) : null}
@@ -121,24 +134,19 @@ export function AssistantView({
                 },
               ]}
             />
-            <Pressable
+            <AnimatedPressable
               accessibilityRole="button"
               accessibilityLabel="Send prompt"
               onPress={() => onSubmitPrompt()}
-              style={({ pressed }) => [
-                styles.sendButton,
-                {
-                  backgroundColor: pressed ? theme.accentFillPressed : theme.accentFill,
-                  transform: [{ scale: pressed ? opacity.pressedScale : 1 }],
-                },
-              ]}
+              style={[styles.sendButton, { backgroundColor: theme.accentFill }]}
+              pressedStyle={{ backgroundColor: theme.accentFillPressed }}
             >
               <SymbolView
                 name={{ ios: 'paperplane.fill', android: 'send', web: 'send' }}
                 size={18}
                 tintColor={theme.onAccentFill}
               />
-            </Pressable>
+            </AnimatedPressable>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -157,13 +165,23 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 640,
     alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: space.lg,
     paddingTop: space.md,
     paddingBottom: space.sm,
-    gap: 2,
   },
   heading: {
     ...type.display,
+  },
+  newChatButton: {
+    minHeight: touch.min,
+    justifyContent: 'center',
+    paddingHorizontal: space.sm,
+  },
+  newChatText: {
+    ...type.label,
   },
   chatContent: {
     paddingHorizontal: space.lg,
